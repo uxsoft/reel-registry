@@ -74,7 +74,9 @@ This version has not been scanned by reel-registry yet. Pin the newest approved 
 ```
 
 So right after an upstream release, `latest` resolves to the previous approved version, and an explicit newer pin
-fails. Approved versions are the ones matched by `version_constraint` in `pkgs/<owner>/<repo>/registry.yaml`.
+fails. The approved versions are the upstream tags listed in `version_constraint` in
+`pkgs/<owner>/<repo>/registry.yaml`, one by one. A range would also let in releases nobody scanned, such as a backport
+published later.
 Versions that were withdrawn fail with a message that links to their scan record.
 
 ## Repository layout
@@ -96,8 +98,9 @@ Open a PR that adds `pkgs/<owner>/<repo>/` with these files:
 
 1. `registry.yaml`, with:
    - exactly one alias: lowercase `^[a-z0-9][a-z0-9-]*$`, unique, usually the repo name in kebab-case
-   - a `version_constraint: semver("<= X.Y.Z")` that pins the version you tested
-   - the catch-all `version_overrides` entry, copied from an existing recipe
+   - a `version_constraint: Version in ["vX.Y.Z"]` that lists the version you tested, spelled exactly like the upstream tag
+   - the catch-all `version_overrides` entry, copied from an existing recipe. Don't add `no_asset`: mise would then
+     print "no asset released" instead of the message.
 2. `pkg.yaml`, listing that version.
 3. `reel.toml`, which tells reel where the `.desktop` file, the icons and the `.app` are.
 4. If upstream ships no Linux desktop files, `files/<app>.desktop` and an icon, with their sources noted.
@@ -137,10 +140,14 @@ the recipe: the upstream repo, the approved version, yanked versions, and the pl
   ```
 - **The PR changes no constraint.** It adds `candidates/<owner>/<repo>/<version>.json` with the upstream tag, the commit
   it points at, the release assets, and the versions that were skipped.
-- **Each app has at most one open PR.** A newer version closes the older PR. If upstream adds assets or moves the tag,
-  the PR is updated and the checks run again.
-- **Closing a PR rejects that version.** The watcher won't open it again. Reopen the PR to reconsider it.
-- **The watcher only touches its own commits.** Once someone else pushes to a `watch/**` branch, it leaves it alone.
+- **Each app has at most one open PR.** A newer version closes the older PR and labels it `superseded`. If upstream adds
+  assets or moves the tag, the PR is updated and the checks run again.
+- **Closing a PR rejects that version.** The watcher won't open it again and proposes the next older version that wasn't
+  rejected. Reopen the PR to reconsider it. If upstream withdraws a release, its PR is closed the same way, but the
+  version isn't rejected.
+- **The watcher only touches its own commits.** Once someone else pushes to a `watch/**` branch, it leaves it alone. A
+  newer version then doesn't close that PR, it only gets a comment.
+- **Older backports aren't proposed.** Only releases newer than the newest approved version are. Others stay blocked.
 - `version_filter` and `version_source` aren't supported. A recipe that uses them makes the run fail with a message.
 
 To run it by hand, for one app or as a dry run:
