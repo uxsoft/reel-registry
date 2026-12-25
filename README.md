@@ -77,7 +77,8 @@ So right after an upstream release, `latest` resolves to the previous approved v
 fails. The approved versions are the upstream tags listed in `version_constraint` in
 `pkgs/<owner>/<repo>/registry.yaml`, one by one. A range would also let in releases nobody scanned, such as a backport
 published later.
-Versions that were withdrawn fail with a message that links to their scan record.
+Versions that were withdrawn fail with a message that names their scan record. If every version of an app was withdrawn,
+the list is empty until a scan approves another one.
 
 ## Repository layout
 
@@ -88,7 +89,11 @@ pkgs/<owner>/<repo>/pkg.yaml           # versions to test-install
 pkgs/<owner>/<repo>/reel.toml          # desktop integration for the reel helper (schema/reel.schema.json)
 pkgs/<owner>/<repo>/files/             # desktop files the registry supplies when upstream has none
 candidates/<owner>/<repo>/<version>.json  # a version being checked, written by the watcher (schema/candidate.schema.json)
+scans/<owner>/<repo>/<version>.json    # scan record of an approved version (schema/scan.schema.json)
 scripts/watch.py                       # the release watcher, run hourly by .github/workflows/watch.yml
+scripts/scan.py, smoke.sh              # the checks in .github/workflows/scan.yml
+scripts/approve.py                     # merges or blocks a scanned PR (approve.yml)
+scripts/yank.py                        # withdraws a version (yank.yml)
 policy/                                # conftest policies run by lint (aqua's, plus reel's alias and allow-list rules)
 ```
 
@@ -102,7 +107,9 @@ Open a PR that adds `pkgs/<owner>/<repo>/` with these files:
    - the catch-all `version_overrides` entry, copied from an existing recipe. Don't add `no_asset`: mise would then
      print "no asset released" instead of the message.
 2. `pkg.yaml`, listing that version.
-3. `reel.toml`, which tells reel where the `.desktop` file, the icons and the `.app` are.
+3. `reel.toml`, which tells reel where the `.desktop` file, the icons and the `.app` are. If the program has an argument
+   that prints something and exits without opening a window, name it, so that the scan can start the program:
+   `[scan]` with `version_args = ["--version"]`.
 4. If upstream ships no Linux desktop files, `files/<app>.desktop` and an icon, with their sources noted.
 5. A regenerated root registry: run `aqua i -l` (installs the tools pinned in `aqua.yaml`), then `argd gr`.
 
@@ -113,7 +120,7 @@ Lint checks:
 - the `reel.toml` schema
 - `desktop-file-validate`
 - the workflows, with actionlint
-- the watcher's unit tests, and the schema of `candidates/`
+- the unit tests in `scripts/tests`, and the schemas of `candidates/` and `scans/`
 
 A maintainer reviews and merges new recipes. After that, the app is watched automatically: see
 [How new versions are picked up](#how-new-versions-are-picked-up).
@@ -165,6 +172,60 @@ with `gh workflow enable watch.yml`.
 
 The watcher uses the built-in `GITHUB_TOKEN`. That needs the repo setting "Allow GitHub Actions to create and approve pull
 requests" (Settings → Actions → General).
+
+## How versions are scanned and approved
+
+The watcher starts `scan.yml` on each version-bump PR. It downloads every platform's archive and checks:
+
+| Check | Blocks the version when |
+|---|---|
+| `checksum` | upstream's checksum file is missing or doesn't match |
+| `provenance` | a published attestation, cosign signature or SLSA provenance doesn't verify. Publishing none is only a warning. |
+| `gap-build` | our own build is missing, or was made from another commit than the candidate's |
+| `virustotal` | any engine calls an archive or program malicious |
+| `clamav`, `yara` | anything matches |
+| `files` | the program, `.desktop` file, icons or `.app` are missing or invalid |
+| `smoke` | `mise install` fails in Ubuntu 22.04, Arch or macOS, or the program doesn't fit the system |
+| `osv`, `cargo-audit`, `scorecard` | never, they only warn |
+
+A blocking check that couldn't run also blocks. Then `approve.yml` takes over:
+
+- **Everything passed:** it adds the tag to the allow-list, commits the scan record and merges the PR. Before that it checks
+  that the PR and the release files are still the ones that were scanned.
+- **Something failed:** it labels the PR `blocked` and comments with the reasons. The version stays uninstallable. The PR
+  stays open, and is scanned again if upstream changes the release. The full record is the run's `scan-record` artifact.
+
+What a maintainer can do with a blocked PR:
+
+```sh
+gh run rerun <scan run id>     # after a temporary problem, such as VirusTotal being unavailable
+gh pr close <number>           # reject the version, the watcher then proposes the next older one
+gh workflow run approve.yml -f run_id=<scan run id> -f accept_virustotal='<why it is a false positive>'
+```
+
+The last one only works if 1 or 2 VirusTotal engines are the only objection. Such PRs also get the label
+`needs-maintainer`. The reason and your name go into the scan record. If a YARA rule keeps matching a harmless app, add it
+to `policy/yara-ignore.txt` in a normal PR, with the reason.
+
+To test that the pipeline still catches malware, scan a candidate with the harmless EICAR test file added. It must end up
+blocked:
+
+```sh
+gh workflow run scan.yml --ref <PR branch> -f candidate=candidates/<owner>/<repo>/<version>.json -f inject_eicar=true
+```
+
+`scan.yml` needs the repository secret `VIRUSTOTAL_API_KEY` (a free account is enough). Without it every version is
+blocked. Files that VirusTotal doesn't know are uploaded to it, which makes them available to its customers.
+
+## Withdrawing a version
+
+```sh
+gh workflow run yank.yml -f app=disktree -f version=0.10.1 -f reason='Deletes the wrong folder'
+```
+
+This takes the tag off the allow-list, adds an error message for people who pinned it, writes the reason to the scan
+record, and pushes to `main`. `mise upgrade` moves everyone else to the newest version that is still approved. A yanked
+version can't be approved again.
 
 ## Licence
 
