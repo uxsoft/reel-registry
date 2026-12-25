@@ -1,0 +1,625 @@
+{
+  "schema": 1,
+  "package": "tobi/disktree",
+  "alias": "disktree",
+  "version": "0.11.0",
+  "tag": "v0.11.0",
+  "verdict": "passed",
+  "commit": "6c8d4ce6211bf135ff4e42890faebff1040e1846",
+  "scanned_at": "2026-12-25T11:38:50Z",
+  "run": {
+    "id": 51778272992,
+    "attempt": 1,
+    "url": "https://github.com/uxsoft/reel-registry/actions/runs/51778272992",
+    "head_sha": "20627bae5cf934dd9aa764d3304a5f83f6b772f2",
+    "candidate_sha256": "3d6c298d85df567d7a8480356647b877eea24c2b948f738dd40615d5bcae2c41"
+  },
+  "archives": [
+    {
+      "platform": "linux/amd64",
+      "name": "disktree-0.11.0-x86_64-linux.tar.gz",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.11.0/disktree-0.11.0-x86_64-linux.tar.gz",
+      "sha256": "7e75afa2283c8b4f9290d52eadbfc00d9f14c13aed2d224ccdf0f7826fcc05b2",
+      "source": "upstream"
+    },
+    {
+      "platform": "linux/arm64",
+      "name": "disktree-0.11.0-aarch64-linux.tar.gz",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.11.0/disktree-0.11.0-aarch64-linux.tar.gz",
+      "sha256": "3c75f9c82069e40310c821357a52aee2f11a9c3e2b45452c9893dbf7cb5e454a",
+      "source": "upstream"
+    },
+    {
+      "platform": "darwin/arm64",
+      "name": "disktree-0.11.0-aarch64-macos.zip",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.11.0/disktree-0.11.0-aarch64-macos.zip",
+      "sha256": "942f2508fbbbd6901f796494492b16250d52227155b0ab59f6a5a446b033600b",
+      "source": "upstream"
+    }
+  ],
+  "checks": [
+    {
+      "id": "checksum:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 7e75afa2283c8b4f9290d52eadbfc00d9f14c13aed2d224ccdf0f7826fcc05b2 matches disktree-0.11.0-x86_64-linux.tar.gz.sha256 and GitHub's digest",
+      "findings": []
+    },
+    {
+      "id": "provenance:linux/amd64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "upstream publishes no attestation or signature",
+      "findings": []
+    },
+    {
+      "id": "clamav:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28221/Thu Dec 24 06:26:25 2026"
+    },
+    {
+      "id": "yara:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program, the .desktop file and the icons are valid",
+      "findings": [],
+      "tool": "desktop-file-validate"
+    },
+    {
+      "id": "virustotal:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 61+ engines, 2 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "checksum:linux/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 3c75f9c82069e40310c821357a52aee2f11a9c3e2b45452c9893dbf7cb5e454a matches disktree-0.11.0-aarch64-linux.tar.gz.sha256 and GitHub's digest",
+      "findings": []
+    },
+    {
+      "id": "provenance:linux/arm64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "upstream publishes no attestation or signature",
+      "findings": []
+    },
+    {
+      "id": "clamav:linux/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28221/Thu Dec 24 06:26:25 2026"
+    },
+    {
+      "id": "yara:linux/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:linux/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program, the .desktop file and the icons are valid",
+      "findings": [],
+      "tool": "desktop-file-validate"
+    },
+    {
+      "id": "virustotal:linux/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 61+ engines, 2 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "checksum:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 942f2508fbbbd6901f796494492b16250d52227155b0ab59f6a5a446b033600b matches disktree-0.11.0-aarch64-macos.zip.sha256 and GitHub's digest",
+      "findings": []
+    },
+    {
+      "id": "provenance:darwin/arm64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "upstream publishes no attestation or signature",
+      "findings": []
+    },
+    {
+      "id": "clamav:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28221/Thu Dec 24 06:26:25 2026"
+    },
+    {
+      "id": "yara:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program and the .app are in the archive",
+      "findings": []
+    },
+    {
+      "id": "virustotal:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 63+ engines, 2 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "smoke:linux/amd64:ubuntu:22.04",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/amd64:archlinux:latest",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/arm64:ubuntu:22.04",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:darwin/arm64:macos-15",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "osv",
+      "status": "warn",
+      "blocking": false,
+      "summary": "33 advisories in Cargo.lock: 0 critical or high, 29 without a severity",
+      "findings": [
+        {
+          "id": "RUSTSEC-2026-0346",
+          "message": "rustls 0.23.45, a fix exists: https://osv.dev/RUSTSEC-2026-0346",
+          "severity": "medium"
+        },
+        {
+          "id": "RUSTSEC-2026-0347",
+          "message": "rustls 0.23.45, a fix exists: https://osv.dev/RUSTSEC-2026-0347",
+          "severity": "low"
+        },
+        {
+          "id": "RUSTSEC-2026-0348",
+          "message": "rustls 0.23.45, a fix exists: https://osv.dev/RUSTSEC-2026-0348",
+          "severity": "low"
+        },
+        {
+          "id": "RUSTSEC-2026-0349",
+          "message": "rustls 0.23.45, a fix exists: https://osv.dev/RUSTSEC-2026-0349",
+          "severity": "low"
+        },
+        {
+          "id": "RUSTSEC-2024-0384",
+          "message": "instant 0.1.13, no fix: https://osv.dev/RUSTSEC-2024-0384",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2024-0436",
+          "message": "paste 1.0.15, no fix: https://osv.dev/RUSTSEC-2024-0436",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2024-0449",
+          "message": "unsafe-libyaml 0.2.11, no fix: https://osv.dev/RUSTSEC-2024-0449",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2025-0134",
+          "message": "rustls-pemfile 2.2.0, no fix: https://osv.dev/RUSTSEC-2025-0134",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0192",
+          "message": "ttf-parser 0.25.1, no fix: https://osv.dev/RUSTSEC-2026-0192",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0206",
+          "message": "rustybuzz 0.20.1, no fix: https://osv.dev/RUSTSEC-2026-0206",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0370",
+          "message": "zvariant 5.15.0, no fix: https://osv.dev/RUSTSEC-2026-0370",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0371",
+          "message": "zbus_names 4.3.4, no fix: https://osv.dev/RUSTSEC-2026-0371",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0372",
+          "message": "zvariant_derive 5.15.0, no fix: https://osv.dev/RUSTSEC-2026-0372",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0382",
+          "message": "rustls-webpki 0.103.15, a fix exists: https://osv.dev/RUSTSEC-2026-0382",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0386",
+          "message": "tokio 1.53.1, a fix exists: https://osv.dev/RUSTSEC-2026-0386",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0486",
+          "message": "rustix 1.1.4, a fix exists: https://osv.dev/RUSTSEC-2026-0486",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0523",
+          "message": "quinn-proto 0.11.18, a fix exists: https://osv.dev/RUSTSEC-2026-0523",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0524",
+          "message": "quinn-proto 0.11.18, a fix exists: https://osv.dev/RUSTSEC-2026-0524",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0538",
+          "message": "quinn-udp 0.5.15, a fix exists: https://osv.dev/RUSTSEC-2026-0538",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0543",
+          "message": "chrono 0.4.45, no fix: https://osv.dev/RUSTSEC-2026-0543",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0574",
+          "message": "heapless 0.9.3, a fix exists: https://osv.dev/RUSTSEC-2026-0574",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0575",
+          "message": "heapless 0.9.3, a fix exists: https://osv.dev/RUSTSEC-2026-0575",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0576",
+          "message": "heapless 0.9.3, a fix exists: https://osv.dev/RUSTSEC-2026-0576",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0577",
+          "message": "heapless 0.9.3, a fix exists: https://osv.dev/RUSTSEC-2026-0577",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0578",
+          "message": "heapless 0.9.3, a fix exists: https://osv.dev/RUSTSEC-2026-0578",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0579",
+          "message": "heapless 0.9.3, a fix exists: https://osv.dev/RUSTSEC-2026-0579",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0580",
+          "message": "heapless 0.9.3, a fix exists: https://osv.dev/RUSTSEC-2026-0580",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0581",
+          "message": "heapless 0.9.3, a fix exists: https://osv.dev/RUSTSEC-2026-0581",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0582",
+          "message": "heapless 0.9.3, a fix exists: https://osv.dev/RUSTSEC-2026-0582",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0592",
+          "message": "url 2.5.8, a fix exists: https://osv.dev/RUSTSEC-2026-0592",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0649",
+          "message": "serde_json 1.0.151, a fix exists: https://osv.dev/RUSTSEC-2026-0649",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0650",
+          "message": "serde_json 1.0.151, a fix exists: https://osv.dev/RUSTSEC-2026-0650",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0659",
+          "message": "serde_json 1.0.151, a fix exists: https://osv.dev/RUSTSEC-2026-0659",
+          "severity": "unknown"
+        }
+      ],
+      "tool": "osv-scanner"
+    },
+    {
+      "id": "cargo-audit",
+      "status": "warn",
+      "blocking": false,
+      "summary": "38 advisories in Cargo.lock: 0 critical or high, 38 without a severity",
+      "findings": [
+        {
+          "id": "RUSTSEC-2024-0384",
+          "message": "instant 0.1.13 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2024-0436",
+          "message": "paste 1.0.15 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2024-0449",
+          "message": "unsafe-libyaml 0.2.11 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2025-0134",
+          "message": "rustls-pemfile 2.2.0 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0192",
+          "message": "ttf-parser 0.25.1 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0206",
+          "message": "rustybuzz 0.20.1 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0346",
+          "message": "rustls 0.23.45, fixed in >=0.23.46: `Debug` impls for client session values expose TLS secrets",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0347",
+          "message": "rustls 0.23.45, fixed in >=0.23.46: Buffered application data sent to outer server after ECH rejection",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0348",
+          "message": "rustls 0.23.45, fixed in >=0.23.46: Brotli certificate decompression can allocate up to 1 GiB before authentication",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0349",
+          "message": "rustls 0.23.45, fixed in >=0.23.46: Unauthenticated ServerHello can downgrade later connections to classical key exchange",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0370",
+          "message": "zvariant 5.15.0 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0371",
+          "message": "zbus_names 4.3.4 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0372",
+          "message": "zvariant_derive 5.15.0 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0382",
+          "message": "rustls-webpki 0.103.15, fixed in >=0.103.16, <0.104.0-alpha.1, >=0.104.0-alpha.8: Certificate verification may accept distrusted intermediates",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0386",
+          "message": "tokio 1.53.1 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0486",
+          "message": "rustix 1.1.4 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0523",
+          "message": "quinn-proto 0.11.18, fixed in >=0.11.19: MAX_STREAM_DATA frame can open streams beyond the stream limit",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0524",
+          "message": "quinn-proto 0.11.18, fixed in >=0.11.19: Long Retry token can panic or exhaust memory in a QUIC client",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0538",
+          "message": "quinn-udp 0.5.15, fixed in >=0.5.16, <0.6.0, >=0.6.3: Receive loop can spin after a truncated datagram",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0543",
+          "message": "chrono 0.4.45 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0574",
+          "message": "heapless 0.9.3 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0575",
+          "message": "heapless 0.9.3 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0576",
+          "message": "heapless 0.9.3 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0577",
+          "message": "heapless 0.9.3 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0578",
+          "message": "heapless 0.9.3 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0579",
+          "message": "heapless 0.9.3 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0580",
+          "message": "heapless 0.9.3 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0581",
+          "message": "heapless 0.9.3 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0582",
+          "message": "heapless 0.9.3 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0592",
+          "message": "url 2.5.8, fixed in >=2.5.9: Stack overflow in `Url::origin()` on nested `blob:` URLs",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0649",
+          "message": "serde_json 1.0.151, fixed in >=1.0.157: Deserializing RawValue from Map skips JSON validation",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0650",
+          "message": "serde_json 1.0.151, fixed in >=1.0.157: Parsing Value from untrusted input can overflow stack",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0659",
+          "message": "serde_json 1.0.151, fixed in >=1.0.156: Deserialization of `bool` in a map key can produce non-UTF-8 error message",
+          "severity": "unknown"
+        },
+        {
+          "id": "yanked",
+          "message": "async-executor 1.14.0 is yanked",
+          "severity": "unknown"
+        },
+        {
+          "id": "yanked",
+          "message": "pin-project-lite 0.2.17 is yanked",
+          "severity": "unknown"
+        },
+        {
+          "id": "yanked",
+          "message": "serde 1.0.229 is yanked",
+          "severity": "unknown"
+        },
+        {
+          "id": "yanked",
+          "message": "serde_core 1.0.229 is yanked",
+          "severity": "unknown"
+        },
+        {
+          "id": "yanked",
+          "message": "serde_derive 1.0.229 is yanked",
+          "severity": "unknown"
+        }
+      ],
+      "tool": "cargo-audit"
+    },
+    {
+      "id": "scorecard",
+      "status": "warn",
+      "blocking": false,
+      "summary": "score 4.0 of 10",
+      "findings": [
+        {
+          "id": "Branch-Protection",
+          "message": "0/10: branch protection not enabled on development/release branches"
+        },
+        {
+          "id": "CII-Best-Practices",
+          "message": "0/10: no effort to earn an OpenSSF best practices badge detected"
+        },
+        {
+          "id": "Dependency-Update-Tool",
+          "message": "0/10: no update tool detected"
+        },
+        {
+          "id": "Fuzzing",
+          "message": "0/10: project is not fuzzed"
+        },
+        {
+          "id": "SAST",
+          "message": "0/10: SAST tool is not run on all commits -- score normalized to 0"
+        },
+        {
+          "id": "Security-Policy",
+          "message": "0/10: security policy file not detected"
+        },
+        {
+          "id": "Signed-Releases",
+          "message": "0/10: Project has not signed or included provenance with any releases."
+        },
+        {
+          "id": "Token-Permissions",
+          "message": "0/10: detected GitHub workflow tokens with excessive permissions"
+        },
+        {
+          "id": "Vulnerabilities",
+          "message": "0/10: 35 existing vulnerabilities detected"
+        }
+      ],
+      "tool": "OpenSSF Scorecard"
+    }
+  ]
+}
