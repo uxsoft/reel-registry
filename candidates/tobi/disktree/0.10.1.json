@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "package": "tobi/disktree",
+  "alias": "disktree",
+  "old_version": "0.10.0",
+  "new_version": "0.10.1",
+  "tag": "v0.10.1",
+  "commit": "747cb77766b5254827e09782f083bcf42fa07249",
+  "prerelease": false,
+  "release_url": "https://github.com/tobi/disktree/releases/tag/v0.10.1",
+  "published_at": "2026-09-25T21:04:31Z",
+  "gap_platforms": [],
+  "skipped_versions": [],
+  "assets": [
+    {
+      "name": "disktree-0.10.1-aarch64-linux.tar.gz",
+      "size": 10685341,
+      "digest": "sha256:e4927a4935736ffba9ba034ea63ecf3e2bac74bbf60721759fdf7446f6aa1d3d",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-aarch64-linux.tar.gz"
+    },
+    {
+      "name": "disktree-0.10.1-aarch64-linux.tar.gz.sha256",
+      "size": 103,
+      "digest": "sha256:690aaf813ffeda2b3dc8f7ce8f264810ed104a768d8c924de9685a77175ba832",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-aarch64-linux.tar.gz.sha256"
+    },
+    {
+      "name": "disktree-0.10.1-aarch64-macos.zip",
+      "size": 3888471,
+      "digest": "sha256:90381628fdd0fc5c87aa32ba003ee85f2fb5eb496fab7aa1ee16428aaf7d9eca",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-aarch64-macos.zip"
+    },
+    {
+      "name": "disktree-0.10.1-aarch64-macos.zip.sha256",
+      "size": 100,
+      "digest": "sha256:01250e6fe8ad8e96311a2a5d7a23ae0116394dec762cbabf384fa0d19d01161b",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-aarch64-macos.zip.sha256"
+    },
+    {
+      "name": "disktree-0.10.1-aarch64-windows.zip",
+      "size": 4731971,
+      "digest": "sha256:99130f524a5a404f4dd0008ffe7a763a258a7f1fafe30080b41d8fcbbbb300d1",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-aarch64-windows.zip"
+    },
+    {
+      "name": "disktree-0.10.1-aarch64-windows.zip.sha256",
+      "size": 102,
+      "digest": "sha256:d1d0fddb7a00745d7c1c9d9bd1b557a01e4525aed5d0b10efb869ddb242b17eb",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-aarch64-windows.zip.sha256"
+    },
+    {
+      "name": "disktree-0.10.1-x86_64-linux.tar.gz",
+      "size": 11799669,
+      "digest": "sha256:838a5b7085dfd5532070cadade68ca5cfa4e61809188211a5c890412e201a113",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-x86_64-linux.tar.gz"
+    },
+    {
+      "name": "disktree-0.10.1-x86_64-linux.tar.gz.sha256",
+      "size": 102,
+      "digest": "sha256:c830597c4ee760c9a96b1b6bceb95daf57c1c921100fd2ed7f119651e3253a6a",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-x86_64-linux.tar.gz.sha256"
+    },
+    {
+      "name": "disktree-0.10.1-x86_64-macos.zip",
+      "size": 4200605,
+      "digest": "sha256:9955a0da39630296aef5709114979d79c8eb6f7e045bf67a056e490e1d3c4b96",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-x86_64-macos.zip"
+    },
+    {
+      "name": "disktree-0.10.1-x86_64-macos.zip.sha256",
+      "size": 99,
+      "digest": "sha256:210cdc91e70bb849daeb0be5d3190d8abc1bed22ea587cd3a6e302f01385e61b",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-x86_64-macos.zip.sha256"
+    },
+    {
+      "name": "disktree-0.10.1-x86_64-windows.zip",
+      "size": 5068930,
+      "digest": "sha256:331aa2cc58b42523450594cdee9fdfaa7a6d86be8a5d09a2d10576408c7d7161",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-x86_64-windows.zip"
+    },
+    {
+      "name": "disktree-0.10.1-x86_64-windows.zip.sha256",
+      "size": 101,
+      "digest": "sha256:2d20205feb474bf7bf106d10819a92981af97d991adff8a822f16bec979fcf6f",
+      "url": "https://github.com/tobi/disktree/releases/download/v0.10.1/disktree-0.10.1-x86_64-windows.zip.sha256"
+    }
+  ]
+}
