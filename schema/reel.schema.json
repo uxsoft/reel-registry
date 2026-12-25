@@ -25,6 +25,20 @@
         }
       }
     },
+    "scan": {
+      "description": "Settings for this registry's scan (scan.yml). The reel helper ignores them.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "version_args": {
+          "description": "Arguments that make the program print something and exit with 0 without opening a window, such as --version. The smoke test runs the program with them. Without this key it only checks that the program fits the platform.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9._=/-]+$" }
+        }
+      }
+    },
     "linux": {
       "type": "object",
       "additionalProperties": false,

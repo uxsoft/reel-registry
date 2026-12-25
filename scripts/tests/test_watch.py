@@ -285,6 +285,18 @@ class WatchTest(unittest.TestCase):
             self.assertTrue(self.run_watch()[1], constraint)
         self.assertEqual(self.gh.writes, [])
 
+    def test_yanking_the_last_version_proposes_an_older_one(self):
+        self.recipe("app", APPROVED_WITH_YANK.replace('["v0.9.0", "v1.0.0"]', "[]"))
+        self.gh.add("up/app", release("v1.4.0"), release("v1.0.0"))
+        self.run_watch()
+        self.assertEqual(self.open(), ["app none → 1.0.0"])
+        self.assertIsNone(self.candidate("1.0.0")["old_version"])
+
+    def test_nothing_left_after_yanking_the_last_version(self):
+        self.recipe("app", APPROVED_WITH_YANK.replace('["v0.9.0", "v1.0.0"]', "[]"))
+        self.gh.add("up/app", release("v1.4.0"))
+        self.assertEqual(self.run_watch(), ([("up/app", "every version is yanked, nothing to propose")], False))
+
     def test_skipped_versions(self):
         self.gh.add("up/app", *(release(t) for t in ("v1.3.0", "v1.2.0", "v1.2.0-rc.1", "v1.0.0", "v0.9.0")))
         self.run_watch()

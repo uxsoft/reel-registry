@@ -44,7 +44,8 @@ MAX_WAIT_SECONDS = 60
 
 # The forms policy/reel/allowlist.rego enforces: the approved upstream tags, one by one, and
 # the version_overrides entry that explains a yank.
-APPROVED = re.compile(r'^Version in \["[^"]+"(?:, "[^"]+")*\]\Z')
+# The list is empty once every approved version was yanked.
+APPROVED = re.compile(r'^Version in \[(?:"[^"]+"(?:, "[^"]+")*)?\]\Z')
 YANKED = re.compile(r'^Version == "[^"]+"\Z')
 QUOTED = re.compile(r'"([^"]+)"')
 SEMVER = re.compile(
@@ -95,7 +96,7 @@ def parse_version(tag, prefix=""):
 class Recipe:
     package: str
     alias: str
-    approved: Version  # the newest one
+    approved: Version | None  # the newest one, None when every version was yanked
     yanked: set  # tags
     prefix: str
     prerelease: bool
@@ -107,26 +108,32 @@ def load_yaml(path):
     return json.loads(out.stdout)
 
 
+def supported_targets(pkg):
+    envs = set(pkg.get("supported_envs") or ["all"])
+    return [t for t in TARGETS if {t, *t.split("/"), "all"} & envs]
+
+
+def override_for(pkg, target):
+    """The recipe's override for a target. aqua applies the first one that matches."""
+    goos, goarch = target.split("/")
+    return next(
+        (
+            o
+            for o in pkg.get("overrides") or []
+            if o.get("goos", goos) == goos
+            and o.get("goarch", goarch) == goarch
+            and (not o.get("envs") or {target, goos, goarch, "all"} & set(o["envs"]))
+        ),
+        {},
+    )
+
+
 def gap_platforms(pkg, registry_repo):
     """Platforms whose file comes from this registry's own releases (gap builds)."""
     ours = f"https://github.com/{registry_repo}/releases/download/"
-    envs = pkg.get("supported_envs") or ["all"]
     gaps = []
-    for target in TARGETS:
-        goos, goarch = target.split("/")
-        if not {target, goos, goarch, "all"} & set(envs):
-            continue
-        # aqua applies the first override that matches.
-        override = next(
-            (
-                o
-                for o in pkg.get("overrides") or []
-                if o.get("goos", goos) == goos
-                and o.get("goarch", goarch) == goarch
-                and (not o.get("envs") or {target, goos, goarch, "all"} & set(o["envs"]))
-            ),
-            {},
-        )
+    for target in supported_targets(pkg):
+        override = override_for(pkg, target)
         kind = override.get("type", pkg.get("type"))
         url = override.get("url", pkg.get("url", ""))
         if kind == "http" and url.startswith(ours):
@@ -149,12 +156,15 @@ def parse_recipe(pkg, sidecar, registry_repo):
     if None in approved.values():
         raise WatchError(f"version_constraint {constraint!r} lists a tag that isn't semver")
     yanks = [o.get("version_constraint", "") for o in pkg.get("version_overrides") or []]
+    yanked = {QUOTED.findall(c)[0] for c in yanks if YANKED.match(c)}
+    if not approved and not yanked:
+        raise WatchError("version_constraint is empty, but no version is yanked")
     aliases = pkg.get("aliases") or []
     return Recipe(
         package=f"{owner}/{repo}",
         alias=aliases[0]["name"] if aliases else repo,
-        approved=max(approved.values(), key=lambda v: v.key),
-        yanked={QUOTED.findall(c)[0] for c in yanks if YANKED.match(c)},
+        approved=max(approved.values(), key=lambda v: v.key, default=None),
+        yanked=yanked,
         prefix=prefix,
         prerelease=sidecar.get("watch", {}).get("prerelease", False) is True,
         gap_platforms=gap_platforms(pkg, registry_repo),
@@ -163,11 +173,13 @@ def parse_recipe(pkg, sidecar, registry_repo):
 
 def candidate_releases(recipe, releases):
     """Usable releases newer than the approved version, oldest first, as
-    (version, release, is_prerelease)."""
+    (version, release, is_prerelease). Any release will do when nothing is approved."""
     found = []
     for release in releases:
         version = parse_version(release["tag_name"], recipe.prefix)
-        if release["draft"] or version is None or version.key <= recipe.approved.key:
+        if release["draft"] or version is None:
+            continue
+        if recipe.approved and version.key <= recipe.approved.key:
             continue
         if release["tag_name"] in recipe.yanked:
             continue
@@ -183,7 +195,7 @@ def build_candidate(recipe, newer, chosen, commit):
         "schema": 1,
         "package": recipe.package,
         "alias": recipe.alias,
-        "old_version": recipe.approved.text,
+        "old_version": recipe.approved and recipe.approved.text,
         "new_version": version.text,
         "tag": tag,
         "commit": commit,
@@ -227,7 +239,7 @@ def code(text):
 
 
 def title_of(c):
-    return f"{c['alias']} {c['old_version']} → {c['new_version']}"
+    return f"{c['alias']} {c['old_version'] or 'none'} → {c['new_version']}"
 
 
 def marker_of(content):
@@ -467,7 +479,8 @@ class Watcher:
         if chosen is None:
             if not self.dry_run:
                 self.close_others(recipe, None, None)
-            return f"up to date at {recipe.approved.text}{suffix}"
+            current = f"up to date at {recipe.approved.text}" if recipe.approved else "every version is yanked, nothing to propose"
+            return f"{current}{suffix}"
         commit = resolve_commit(self.gh, recipe.package, chosen[1]["tag_name"])
         candidate = build_candidate(recipe, newer, chosen, commit)
 

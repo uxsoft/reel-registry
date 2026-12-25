@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/uxsoft/reel-registry/main/schema/scan.schema.json",
+  "title": "Scan record",
+  "description": "scans/<owner>/<repo>/<version>.json. Written by scan.yml, committed by approve.yml when the version is approved, and updated by yank.yml. The record of a blocked version is only in the scan run's artifact.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "package", "alias", "version", "tag", "verdict"],
+  "properties": {
+    "schema": { "const": 1 },
+    "package": { "type": "string", "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$" },
+    "alias": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][0-9A-Za-z.+-]+)?$" },
+    "tag": { "type": "string", "pattern": "^[0-9A-Za-z._/+-]+$" },
+    "verdict": {
+      "description": "unscanned: approved before this pipeline existed, and the record only holds the yank.",
+      "enum": ["passed", "blocked", "unscanned"]
+    },
+    "commit": { "description": "The upstream commit.", "type": "string", "pattern": "^[0-9a-f]{40,64}$" },
+    "scanned_at": { "$ref": "#/$defs/time" },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "attempt", "url", "head_sha", "candidate_sha256"],
+      "properties": {
+        "id": { "type": "integer" },
+        "attempt": { "type": "integer" },
+        "url": { "type": "string", "pattern": "^https://github\\.com/" },
+        "head_sha": { "description": "The PR's head commit that was scanned.", "type": "string", "pattern": "^[0-9a-f]{40,64}$" },
+        "candidate_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "archives": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["platform", "name", "url", "sha256", "source"],
+        "properties": {
+          "platform": { "enum": ["linux/amd64", "linux/arm64", "darwin/arm64"] },
+          "name": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "pattern": "^https://github\\.com/" },
+          "sha256": { "description": "Null when the archive could not be fetched.", "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/sha256" }] },
+          "source": { "enum": ["upstream", "gap-build"] }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "blocking", "summary", "findings"],
+        "properties": {
+          "id": { "description": "<check> or <check>:<platform>, for example clamav:linux/amd64.", "type": "string", "minLength": 1 },
+          "status": { "enum": ["pass", "warn", "fail"] },
+          "blocking": { "description": "Whether a fail blocks the version.", "type": "boolean" },
+          "tool": { "type": "string" },
+          "summary": { "type": "string" },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "message"],
+              "properties": {
+                "id": { "type": "string" },
+                "severity": { "type": "string" },
+                "engines": { "description": "VirusTotal engines that call the file malicious.", "type": "integer", "minimum": 0 },
+                "message": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "accepted": {
+      "description": "A maintainer accepted 1-2 VirusTotal engines as a false positive.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check", "reason", "by", "at"],
+      "properties": {
+        "check": { "const": "virustotal" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "by": { "type": "string", "minLength": 1 },
+        "at": { "$ref": "#/$defs/time" }
+      }
+    },
+    "yank": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "by", "at"],
+      "properties": {
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "by": { "type": "string", "minLength": 1 },
+        "at": { "$ref": "#/$defs/time" }
+      }
+    }
+  },
+  "if": { "properties": { "verdict": { "const": "unscanned" } } },
+  "then": { "required": ["yank"] },
+  "else": { "required": ["commit", "scanned_at", "run", "archives", "checks"] },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "time": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" }
+  }
+}

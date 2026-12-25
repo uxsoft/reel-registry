@@ -12,5 +12,8 @@ src = "disktree-{version}-{arch}-linux/disktree.svg"
 size = "scalable"
 name = "disktree"
 
+[scan]
+version_args = ["--help"] # disktree has no --version
+
 [macos]
 app = "disktree.app"

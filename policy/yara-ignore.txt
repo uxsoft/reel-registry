@@ -1,0 +1,2 @@
+# YARA rules that scan.yml ignores, one per line, each with the reason why its match is a
+# false positive: <rule> # <app>: <reason>

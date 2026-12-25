@@ -10,7 +10,10 @@
     "schema": { "const": 1 },
     "package": { "type": "string", "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$" },
     "alias": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
-    "old_version": { "description": "Newest version the allow-list approves, without the v.", "$ref": "#/$defs/version" },
+    "old_version": {
+      "description": "Newest version the allow-list approves, without the v. Null when every approved version was yanked.",
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/version" }]
+    },
     "new_version": { "description": "The version to check, without the v.", "$ref": "#/$defs/version" },
     "tag": { "description": "The upstream tag as it is.", "$ref": "#/$defs/tag" },
     "commit": {

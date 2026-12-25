@@ -11,3 +11,10 @@ packages:
   - name: open-policy-agent/conftest@v0.71.1
   - name: rhysd/actionlint@v1.7.12
   - name: mikefarah/yq@v4.55.1
+  # Used by scan.yml
+  - name: rustsec/rustsec/cargo-audit@cargo-audit/v0.23.0
+  - name: google/osv-scanner@v2.8.1
+  - name: sigstore/cosign@v3.1.7
+  - name: slsa-framework/slsa-verifier@v2.7.1
+  - name: ossf/scorecard@v5.7.0
+  - name: ip7z/7zip@26.06

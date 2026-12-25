@@ -15,6 +15,9 @@ import rego.v1
 
 reel_constraint_pattern := `^Version in \["[0-9A-Za-z._/+-]+"(, "[0-9A-Za-z._/+-]+")*\]$`
 
+# Only while the last approved version is yanked, so that it can be pulled right away.
+reel_empty_constraint := "Version in []"
+
 reel_yank_pattern := `^Version == "[0-9A-Za-z._/+-]+"$`
 
 reel_gate_message := "This version has not been scanned by reel-registry yet."
@@ -33,7 +36,8 @@ deny contains msg if {
 	some pkg in entry.contents.packages
 	vc := object.get(pkg, "version_constraint", "")
 	not regex.match(reel_constraint_pattern, vc)
-	msg := sprintf("%s: version_constraint %q must be the allow-list form Version in [\"<tag>\", ...]", [entry.path, vc])
+	not reel_all_yanked(pkg)
+	msg := sprintf("%s: version_constraint %q must be the allow-list form Version in [\"<tag>\", ...] (empty only next to a yank)", [entry.path, vc])
 }
 
 deny contains msg if {
@@ -72,6 +76,13 @@ deny contains msg if {
 	some approved in array.concat([pkg], [o | some o in pkg.version_overrides; not reel_is_error(o)])
 	tag in reel_tags(object.get(approved, "version_constraint", ""))
 	msg := sprintf("%s: %s is yanked but still approved", [entry.path, tag])
+}
+
+reel_all_yanked(pkg) if {
+	pkg.version_constraint == reel_empty_constraint
+	some vo in object.get(pkg, "version_overrides", [])
+	reel_is_error(vo)
+	regex.match(reel_yank_pattern, vo.version_constraint)
 }
 
 reel_is_error(vo) if object.get(vo, "error_message", "") != ""

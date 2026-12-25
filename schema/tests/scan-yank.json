@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "package": "up/app",
+  "alias": "app",
+  "version": "1.2.0",
+  "tag": "v1.2.0",
+  "verdict": "unscanned",
+  "yank": {
+    "reason": "broken",
+    "by": "someone",
+    "at": "2026-12-01T00:00:00Z"
+  }
+}

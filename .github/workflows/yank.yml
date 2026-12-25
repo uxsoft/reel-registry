@@ -1,0 +1,46 @@
+# Withdraws an approved version (DESIGN.md §5.1). The logic is in scripts/yank.py.
+name: yank
+run-name: yank ${{ inputs.app }} ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Short name (disktree) or owner/repo
+        type: string
+        required: true
+      version:
+        description: The approved version, with or without the v
+        type: string
+        required: true
+      reason:
+        description: Why. It goes into the public scan record.
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: yank-${{ github.ref }}-${{ inputs.app }}-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  yank:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # push the change
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.7
+        env:
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - run: ./scripts/yank.py
+        env:
+          APP: ${{ inputs.app }}
+          VERSION: ${{ inputs.version }}
+          REASON: ${{ inputs.reason }}
+          ACTOR: ${{ github.triggering_actor }}
+          AQUA_GITHUB_TOKEN: ${{ github.token }}

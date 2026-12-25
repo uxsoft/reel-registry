@@ -1,0 +1,5 @@
+app_id = "x"
+[macos]
+app = "x.app"
+[scan]
+version_args = ["--version"]
