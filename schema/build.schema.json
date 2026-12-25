@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/uxsoft/reel-registry/main/schema/build.schema.json",
+  "title": "Gap build",
+  "description": "build.json in a gap-build release (<repo>-v<version>). build.yml uploads it last, and scan.yml waits until it names the candidate's commit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "package", "version", "commit", "archives"],
+  "properties": {
+    "schema": { "const": 1 },
+    "package": { "type": "string", "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$" },
+    "version": { "description": "Without the v.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][0-9A-Za-z.+-]+)?$" },
+    "commit": { "description": "The upstream commit that was built.", "type": "string", "pattern": "^[0-9a-f]{40,64}$" },
+    "archives": {
+      "description": "One per gap platform.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["platform", "name", "sha256"],
+        "properties": {
+          "platform": { "enum": ["linux/amd64", "linux/arm64", "darwin/arm64"] },
+          "name": { "description": "The asset's name in the release.", "type": "string", "pattern": "^[A-Za-z0-9._+-]+$" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}

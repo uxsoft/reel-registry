@@ -1,0 +1,255 @@
+# Scans the version a watch/** PR proposes, on every platform (DESIGN.md §7). watch.yml starts
+# it on the PR branch. The logic and the blocking rules are in scripts/scan.py. At the end it
+# starts approve.yml, which merges the PR or labels it blocked.
+#
+# Everything upstream ships is untrusted, and the smoke test even runs it. So the token can
+# only read, only one job sees the VirusTotal key, and results travel as job outputs.
+name: scan
+run-name: scan ${{ inputs.candidate }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Path of the candidates/<owner>/<repo>/<version>.json to scan
+        type: string
+        required: true
+      inject_eicar:
+        description: Test the pipeline by adding the EICAR test file to every unpacked archive. The scan must fail.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120 # it waits up to 90 minutes for a gap build
+    permissions:
+      contents: read
+      actions: read # see how build.yml is doing
+    outputs:
+      plan: ${{ steps.prepare.outputs.plan }}
+      results: ${{ steps.prepare.outputs.results }}
+      smoke: ${{ steps.prepare.outputs.smoke }}
+      version_args: ${{ steps.prepare.outputs.version_args }}
+      program: ${{ steps.prepare.outputs.program }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.7
+        env:
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - name: Validate the candidate
+        run: pipx run check-jsonschema==0.40.0 --schemafile schema/candidate.schema.json -- "$CANDIDATE"
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+      - name: Resolve the archives and wait for gap builds
+        id: prepare
+        run: ./scripts/scan.py prepare "$CANDIDATE" "$RUNNER_TEMP/smoke-registry"
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-registry
+          path: ${{ runner.temp }}/smoke-registry
+          retention-days: 1
+          overwrite: true
+
+  static:
+    name: checksums, signatures, malware
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      results: ${{ steps.scan.outputs.results }}
+      digests: ${{ steps.scan.outputs.digests }}
+      ok: ${{ steps.scan.outputs.ok }}
+    env:
+      YARA_X_VERSION: v1.25.0
+      YARA_X_SHA256: d41f47bf8f22fd68c70ca4d72c1d26276a81b247b23afb48acc19944ac2a3cd8
+      YARA_RULES_VERSION: "20261220"
+      YARA_RULES_SHA256: 00db238d1f9308d47faa636b66d8ba798a328c860c00de7213d41d929bca7163
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.7
+        env:
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - name: Install ClamAV and desktop-file-validate
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends clamav clamav-freshclam desktop-file-utils
+          sudo systemctl stop clamav-freshclam || true
+          for i in 1 2 3; do sudo freshclam && break; if [ "$i" = 3 ]; then exit 1; fi; sleep 60; done
+      - name: Install YARA-X and the YARA Forge rules
+        run: |
+          mkdir -p "$RUNNER_TEMP/yara" && cd "$RUNNER_TEMP/yara"
+          curl -fsSL --retry 4 -o yr.tar.gz "https://github.com/VirusTotal/yara-x/releases/download/$YARA_X_VERSION/yara-x-$YARA_X_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL --retry 4 -o rules.zip "https://github.com/YARAHQ/yara-forge/releases/download/$YARA_RULES_VERSION/yara-forge-rules-core.zip"
+          printf '%s  %s\n' "$YARA_X_SHA256" yr.tar.gz "$YARA_RULES_SHA256" rules.zip | sha256sum -c -
+          tar xzf yr.tar.gz yr
+          unzip -q -j rules.zip packages/core/yara-rules-core.yar
+          echo "$PWD" >>"$GITHUB_PATH"
+          echo "YARA_RULES=$PWD/yara-rules-core.yar" >>"$GITHUB_ENV"
+      - name: Scan the archives
+        id: scan
+        run: ./scripts/scan.py static
+        env:
+          PLAN: ${{ needs.prepare.outputs.plan }}
+          INJECT_EICAR: ${{ inputs.inject_eicar }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+
+  virustotal:
+    name: VirusTotal
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      results: ${{ steps.scan.outputs.results }}
+      ok: ${{ steps.scan.outputs.ok }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.7
+        env:
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - name: Look up or upload every archive and program
+        id: scan
+        run: ./scripts/scan.py virustotal
+        env:
+          PLAN: ${{ needs.prepare.outputs.plan }}
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+
+  source:
+    name: source advisories and Scorecard (only warns)
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      results: ${{ steps.scan.outputs.results }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.7
+        env:
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - name: Scan the lockfiles at the candidate's commit
+        id: scan
+        run: ./scripts/scan.py source
+        env:
+          PLAN: ${{ needs.prepare.outputs.plan }}
+          GITHUB_AUTH_TOKEN: ${{ github.token }} # Scorecard
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+
+  smoke:
+    # scan.py looks the outcome up by this name.
+    name: smoke ${{ matrix.platform }} ${{ matrix.system }}
+    needs: [prepare, static, virustotal]
+    if: needs.static.outputs.ok == 'true' && needs.virustotal.outputs.ok == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.smoke) }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      ALIAS: ${{ fromJSON(needs.prepare.outputs.plan).alias }}
+      VERSION: ${{ fromJSON(needs.prepare.outputs.plan).version }}
+      PLATFORM: ${{ matrix.platform }}
+      SHA256: ${{ fromJSON(needs.static.outputs.digests)[matrix.platform] }}
+      PROGRAM: ${{ needs.prepare.outputs.program }}
+      VERSION_ARGS: ${{ needs.prepare.outputs.version_args }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: smoke-registry
+          path: smoke-registry
+      - name: Install with mise
+        run: REGISTRY_DIR="$PWD/smoke-registry" ./scripts/smoke.sh install
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # for mise's API requests; it can only read
+      - name: Start the program # without any token
+        run: REGISTRY_DIR="$PWD/smoke-registry" ./scripts/smoke.sh start
+
+  record:
+    name: scan record
+    needs: [prepare, static, virustotal, source, smoke]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # the outcome of the smoke jobs
+    outputs:
+      verdict: ${{ steps.record.outputs.verdict }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Combine the results
+        id: record
+        run: ./scripts/scan.py record record.json
+        env:
+          PLAN: ${{ needs.prepare.outputs.plan }}
+          PREPARE: ${{ needs.prepare.outputs.results }}
+          STATIC: ${{ needs.static.outputs.results }}
+          DIGESTS: ${{ needs.static.outputs.digests }}
+          VIRUSTOTAL: ${{ needs.virustotal.outputs.results }}
+          SOURCE: ${{ needs.source.outputs.results }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: pipx run check-jsonschema==0.40.0 --schemafile schema/scan.schema.json record.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-record
+          path: record.json
+          retention-days: 90
+          overwrite: true
+
+  finish:
+    name: start approve.yml
+    needs: record
+    if: ${{ !cancelled() && needs.record.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # start approve.yml
+    steps:
+      - run: gh workflow run approve.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f run_id="$GITHUB_RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      - if: needs.record.outputs.verdict != 'passed'
+        run: |
+          echo "::error::A blocking check failed. See the scan record job."
+          exit 1

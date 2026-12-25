@@ -31,6 +31,56 @@
       "algorithm": "sha256"
     },
     {
+      "id": "github_release/github.com/google/osv-scanner/v2.8.1/osv-scanner_darwin_amd64",
+      "checksum": "A4C9F489224EF5E0696FB7BB4D85BACDF24B668107AF0C072F91298D68662C45",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/google/osv-scanner/v2.8.1/osv-scanner_darwin_arm64",
+      "checksum": "93C32A5854767FE0D99A5065EE082D9D9F62A20499B3DAE2D0D7D21E62D84FE5",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/google/osv-scanner/v2.8.1/osv-scanner_linux_amd64",
+      "checksum": "57F5F728D1D2E5FE74C38E9E900D3CE707316B206360CFC3A798EB997D183B1F",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/google/osv-scanner/v2.8.1/osv-scanner_linux_arm64",
+      "checksum": "883A9BD165B837E92A745EC87D7A307D663420009F553D1A78415A399A7D63FC",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/google/osv-scanner/v2.8.1/osv-scanner_windows_amd64.exe",
+      "checksum": "AA70D283726977941FF7A0F227601F763B359B68D81F24E8514E7FE7B90809AF",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/google/osv-scanner/v2.8.1/osv-scanner_windows_arm64.exe",
+      "checksum": "B69AD6146847A06E01047DD1F67512745FD725289B67394235608943F6A087D9",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ip7z/7zip/26.06/7z2606-extra.7z",
+      "checksum": "396C180F12D2247C24B0B1FCD482C6FC2A2700F61211FFEDE1061DD971F5E104",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ip7z/7zip/26.06/7z2606-linux-arm64.tar.xz",
+      "checksum": "EDCC408AACCE77DA5223728F2ECEB5E9F6DC713B8A9DF934AD21E2A7F7560627",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ip7z/7zip/26.06/7z2606-linux-x64.tar.xz",
+      "checksum": "2B539CF067B2AD48E1BAA5093DBAA8818B73542D1222A0FFDE9DC5F2922EA62E",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ip7z/7zip/26.06/7z2606-mac.tar.xz",
+      "checksum": "B6F17920B4240940461DAC8EF4009891881AC44D2A5EAD625EDE2EC8472185DD",
+      "algorithm": "sha256"
+    },
+    {
       "id": "github_release/github.com/mikefarah/yq/v4.55.1/yq_darwin_amd64",
       "checksum": "2C4A48B40C346D66F7F864CF3F6FD7C33A9CEAC1B9B3A272FA16973786849EFFC24746C25C5D27B96EFAA32B6CD936474CB092E4DDB82FD5FA437426872691A5",
       "algorithm": "sha512"
@@ -86,6 +136,36 @@
       "algorithm": "sha256"
     },
     {
+      "id": "github_release/github.com/ossf/scorecard/v5.7.0/scorecard_5.7.0_darwin_amd64.tar.gz",
+      "checksum": "D996794804B497D8BB267B8E7C6D5D91416437218CFBAE97ECF85C7030C103DC",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ossf/scorecard/v5.7.0/scorecard_5.7.0_darwin_arm64.tar.gz",
+      "checksum": "5B9D68508787A16EDADABC9559743D0EF8388B730DBCCAAF3052788947050202",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ossf/scorecard/v5.7.0/scorecard_5.7.0_linux_amd64.tar.gz",
+      "checksum": "3B08EC0A8681806C3E744EC9210742A502C7D66F06F25523B70F7128738235D3",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ossf/scorecard/v5.7.0/scorecard_5.7.0_linux_arm64.tar.gz",
+      "checksum": "4E1E472E629689AFF5877DDF160E3DF0D0BC9A94694342D91B17A5F3F83581E2",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ossf/scorecard/v5.7.0/scorecard_5.7.0_windows_amd64.tar.gz",
+      "checksum": "F050EC52248C434764E4F2228CBA150151568B8BCC1C2B095D027AFE0C32BEA2",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ossf/scorecard/v5.7.0/scorecard_5.7.0_windows_arm64.tar.gz",
+      "checksum": "F6EDE11A52BBD1E72FF20ED0578A01FD9D5BEEF4C92F7FA716B7B9CC26AD3BA1",
+      "algorithm": "sha256"
+    },
+    {
       "id": "github_release/github.com/rhysd/actionlint/v1.7.12/actionlint_1.7.12_darwin_amd64.tar.gz",
       "checksum": "5B44C3BC2255115C9B69E30EFC0FECDF498FDB63C5D58E17084FD5F16324C644",
       "algorithm": "sha256"
@@ -113,6 +193,86 @@
     {
       "id": "github_release/github.com/rhysd/actionlint/v1.7.12/actionlint_1.7.12_windows_arm64.zip",
       "checksum": "CADCF7EA4EFE3A68728893813643CEBE1185E5B1D4BE5B96245F65C9A4D5EA41",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/rustsec/rustsec/cargo-audit/v0.23.0/cargo-audit-aarch64-apple-darwin-v0.23.0.tgz",
+      "checksum": "84101204E5B8013C9A8D7251766AEBDEF3E7FA1A3EF040CDE44D65B48B8C4056",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/rustsec/rustsec/cargo-audit/v0.23.0/cargo-audit-aarch64-unknown-linux-gnu-v0.23.0.tgz",
+      "checksum": "00EFF3158429B9629ABE8748E971F29F99EE53D4CFF54A25072CBB15167BDDA8",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/rustsec/rustsec/cargo-audit/v0.23.0/cargo-audit-x86_64-apple-darwin-v0.23.0.tgz",
+      "checksum": "845EC02452DD233C292BE887700AC99A38A697299423081EE0D8EA1A0C961464",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/rustsec/rustsec/cargo-audit/v0.23.0/cargo-audit-x86_64-pc-windows-msvc-v0.23.0.zip",
+      "checksum": "AAFEB61206730029601A72E669A12231F8674427E6248D02F6CB382CB36D56B4",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/rustsec/rustsec/cargo-audit/v0.23.0/cargo-audit-x86_64-unknown-linux-musl-v0.23.0.tgz",
+      "checksum": "4F01C74ED84B2DFFD0B1D37012A62CDF2A92C96E25BDF8EEC7FCC0D4D3EB7811",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/sigstore/cosign/v3.1.7/cosign-darwin-amd64",
+      "checksum": "95E7B4DE8EDE9874D7E3550E80BA792341490FA6AD33B8DD704DEC9FA86943B6",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/sigstore/cosign/v3.1.7/cosign-darwin-arm64",
+      "checksum": "B631FE3891235E5359C0564B789B958862B36CB16EF476954CAAC7E57C150522",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/sigstore/cosign/v3.1.7/cosign-linux-amd64",
+      "checksum": "51C91DE4D1A42872DB0067B48518175E8CB08F6C1D53C21BDC8CB1C552F53AFE",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/sigstore/cosign/v3.1.7/cosign-linux-arm64",
+      "checksum": "C84AE4E7CF6E53144927A255CC74F160D737D916332D2E78EEC681EC33B90977",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/sigstore/cosign/v3.1.7/cosign-windows-amd64.exe",
+      "checksum": "BE12BFD0F59136EA1C044EDBCA976A15B448A931239C58E020EDC90DD6721695",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/slsa-framework/slsa-verifier/v2.7.1/slsa-verifier-darwin-amd64",
+      "checksum": "4BAF25415727821F847A38BCCEDC86C3E5B17CBFC2EB534CD554FEB6C856D6F1",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/slsa-framework/slsa-verifier/v2.7.1/slsa-verifier-darwin-arm64",
+      "checksum": "39ABFCF5F1D690C3E889CE3D2D6A8B87711424D83368511868D414E8F8BCB05C",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/slsa-framework/slsa-verifier/v2.7.1/slsa-verifier-linux-amd64",
+      "checksum": "946DBEC729094195E88EF78E1734324A27869F03E2C6BD2F61CBC06BD5350339",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/slsa-framework/slsa-verifier/v2.7.1/slsa-verifier-linux-arm64",
+      "checksum": "5D3B2349EDE7BFEC19E7A21569F18B9F7410145AD12E9584B175370669E14061",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/slsa-framework/slsa-verifier/v2.7.1/slsa-verifier-windows-amd64.exe",
+      "checksum": "1D8F61AD747ECC3D375D2A563CEBF2991748B7DA1A9BDA9A500804C3C499E3C0",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/slsa-framework/slsa-verifier/v2.7.1/slsa-verifier-windows-arm64.exe",
+      "checksum": "44144E98328D221F0490EF6B4A58A465DEFE8F697F387ABBBF07EF5ADB68D4AC",
       "algorithm": "sha256"
     },
     {

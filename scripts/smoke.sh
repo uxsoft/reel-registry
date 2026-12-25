@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# The scan's smoke test: installs one version with mise, the way a user would, and checks
+# that the program fits this system. Runs in bare containers and on macOS (see scan.yml).
+#
+#   smoke.sh install   needs REGISTRY_DIR, ALIAS, VERSION, PLATFORM, SHA256. Doesn't run the app.
+#   smoke.sh start     needs REGISTRY_DIR, ALIAS, PROGRAM. Runs the app if VERSION_ARGS is set
+#                      ([scan] version_args in reel.toml).
+set -euo pipefail
+
+MISE_VERSION=v2026.12.17
+work="${RUNNER_TEMP:-/tmp}/smoke"
+export MISE_DATA_DIR="$work/data" MISE_CACHE_DIR="$work/cache" MISE_CONFIG_DIR="$work/config" MISE_STATE_DIR="$work/state"
+export MISE_TRUSTED_CONFIG_PATHS="$work" MISE_YES=1 PATH="$work/bin:$PATH"
+
+fail() { echo "::error::$1"; exit 1; }
+
+install_mise() {
+  local target sum
+  case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64) target=linux-x64 sum=ac8c8d3859655706a4c3961d36371f81f6fed945150c87162c17050894783db8 ;;
+    Linux-aarch64) target=linux-arm64 sum=c1a0fa92aa8002c79511d26115eefe2663451b315323ba7107631e388d30f9ec ;;
+    Darwin-arm64) target=macos-arm64 sum=0beedeccef5323c789b13b4c814148f1ddef2f854a70fbaac8513ca513693335 ;;
+    *) fail "no mise for this system" ;;
+  esac
+  mkdir -p "$work/bin"
+  curl -fsSL --retry 4 -o "$work/bin/mise" "https://github.com/jdx/mise/releases/download/$MISE_VERSION/mise-$MISE_VERSION-$target"
+  if command -v sha256sum >/dev/null; then
+    echo "$sum  $work/bin/mise" | sha256sum -c -
+  else
+    echo "$sum  $work/bin/mise" | shasum -a 256 -c -
+  fi
+  chmod +x "$work/bin/mise"
+}
+
+# The libraries every desktop has. Bundled or unusual ones must come with the app.
+install_libraries() {
+  if command -v apt-get >/dev/null; then
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -q
+    apt-get install -y -q --no-install-recommends ca-certificates curl libgtk-3-0 libnss3 libasound2 libgbm1 libegl1 \
+      libgl1 libxkbcommon0 libxkbcommon-x11-0 libxcb1 libwayland-client0 libwayland-egl1 libfontconfig1 libdbus-1-3 libvulkan1 >/dev/null
+  elif command -v pacman >/dev/null; then
+    pacman -Syu --noconfirm --needed ca-certificates curl gtk3 nss alsa-lib mesa libglvnd libxkbcommon libxkbcommon-x11 \
+      libxcb wayland fontconfig dbus vulkan-icd-loader >/dev/null
+  fi
+}
+
+install() {
+  if [ "$(uname -s)" = Linux ]; then install_libraries; fi
+  install_mise
+  mkdir -p "$work/project" "$MISE_CONFIG_DIR"
+  cd "$work/project"
+  export MISE_AQUA_REGISTRIES="file://$REGISTRY_DIR"
+  printf '[settings]\nlockfile = true\n\n[tools]\n"aqua:%s" = "%s"\n' "$ALIAS" "$VERSION" >mise.toml
+  : >mise.lock
+  mise install
+
+  # mise must have downloaded the very file that was scanned.
+  local target
+  case "$PLATFORM" in
+    linux/amd64) target=linux-x64 ;;
+    linux/arm64) target=linux-arm64 ;;
+    darwin/arm64) target=macos-arm64 ;;
+  esac
+  local locked
+  locked=$(awk -v section="\"platforms.$target\"]" 'index($0, "[") == 1 { on = index($0, section) } on && $1 == "checksum" { gsub(/"/, "", $3); print $3 }' mise.lock)
+  [ "$locked" = "sha256:$SHA256" ] || fail "mise installed ${locked:-an unknown file}, but the scan checked sha256:$SHA256"
+  echo "mise installed the scanned archive"
+}
+
+# The ELF machine field: 3e00 is x86_64, b700 is aarch64.
+elf_machine() { od -An -tx1 -j18 -N2 "$1" | tr -d ' \n'; }
+is_elf() { [ "$(head -c4 "$1" | od -An -tx1 | tr -d ' \n')" = 7f454c46 ]; }
+
+check_linux() {
+  local want=3e00 count=0 file out
+  if [ "$(uname -m)" = aarch64 ]; then want=b700; fi
+  while IFS= read -r -d '' file; do
+    is_elf "$file" || continue
+    count=$((count + 1))
+    [ "$(elf_machine "$file")" = "$want" ] || fail "$file is for another architecture"
+    out=$(ldd "$file" 2>&1 || true)
+    if grep -E "version \`.*' not found" <<<"$out"; then fail "$file needs a newer system library"; fi
+    if grep "not found" <<<"$out"; then echo "::warning::$file needs libraries that this container lacks"; fi
+  done < <(find "$1" -type f \( -perm -u+x -o -name '*.so*' \) -print0)
+  [ "$count" -gt 0 ] || fail "no program found"
+  echo "$count program files fit this system"
+}
+
+start() {
+  cd "$work/project"
+  export MISE_AQUA_REGISTRIES="file://$REGISTRY_DIR"
+  local dir program
+  dir=$(mise where "aqua:$ALIAS")
+  program=$(mise which "$PROGRAM")
+  echo "program: $program"
+  if [ "$(uname -s)" = Linux ]; then
+    check_linux "$dir"
+  else
+    lipo -archs "$program" | grep -qw arm64 || fail "the program has no arm64 code"
+    codesign --verify "$program" || fail "macOS refuses the program's signature"
+  fi
+  if [ -z "${VERSION_ARGS:-}" ]; then
+    echo "reel.toml has no [scan] version_args, so the program isn't started"
+    return
+  fi
+  local -a args
+  read -ra args <<<"$VERSION_ARGS"
+  local -a limit=(timeout 60)
+  if ! command -v timeout >/dev/null; then limit=(perl -e 'alarm 60; exec @ARGV or die "cannot run: $!\n"'); fi
+  "${limit[@]}" "$program" "${args[@]}" || fail "$PROGRAM $VERSION_ARGS failed"
+}
+
+case "${1:-}" in
+  install | start) "$1" ;;
+  *) echo "usage: $0 install|start" >&2; exit 2 ;;
+esac

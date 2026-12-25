@@ -108,26 +108,32 @@ def load_yaml(path):
     return json.loads(out.stdout)
 
 
+def supported_targets(pkg):
+    envs = set(pkg.get("supported_envs") or ["all"])
+    return [t for t in TARGETS if {t, *t.split("/"), "all"} & envs]
+
+
+def override_for(pkg, target):
+    """The recipe's override for a target. aqua applies the first one that matches."""
+    goos, goarch = target.split("/")
+    return next(
+        (
+            o
+            for o in pkg.get("overrides") or []
+            if o.get("goos", goos) == goos
+            and o.get("goarch", goarch) == goarch
+            and (not o.get("envs") or {target, goos, goarch, "all"} & set(o["envs"]))
+        ),
+        {},
+    )
+
+
 def gap_platforms(pkg, registry_repo):
     """Platforms whose file comes from this registry's own releases (gap builds)."""
     ours = f"https://github.com/{registry_repo}/releases/download/"
-    envs = pkg.get("supported_envs") or ["all"]
     gaps = []
-    for target in TARGETS:
-        goos, goarch = target.split("/")
-        if not {target, goos, goarch, "all"} & set(envs):
-            continue
-        # aqua applies the first override that matches.
-        override = next(
-            (
-                o
-                for o in pkg.get("overrides") or []
-                if o.get("goos", goos) == goos
-                and o.get("goarch", goarch) == goarch
-                and (not o.get("envs") or {target, goos, goarch, "all"} & set(o["envs"]))
-            ),
-            {},
-        )
+    for target in supported_targets(pkg):
+        override = override_for(pkg, target)
         kind = override.get("type", pkg.get("type"))
         url = override.get("url", pkg.get("url", ""))
         if kind == "http" and url.startswith(ours):
