@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/uxsoft/reel-registry/main/schema/candidate.schema.json",
+  "title": "Version candidate",
+  "description": "candidates/<owner>/<repo>/<version>.json. Written by watch.yml on a version-bump PR and read by build.yml, scan.yml and approve.yml. Everything in it comes from upstream, so treat it as untrusted input.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "package", "alias", "old_version", "new_version", "tag", "commit", "prerelease", "release_url", "published_at", "gap_platforms", "skipped_versions", "assets"],
+  "properties": {
+    "schema": { "const": 1 },
+    "package": { "type": "string", "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$" },
+    "alias": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
+    "old_version": { "description": "Newest version the allow-list approves, without the v.", "$ref": "#/$defs/version" },
+    "new_version": { "description": "The version to check, without the v.", "$ref": "#/$defs/version" },
+    "tag": { "description": "The upstream tag as it is.", "$ref": "#/$defs/tag" },
+    "commit": {
+      "description": "The commit the tag pointed at. Build and scan this commit, not the tag, which can move.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40,64}$"
+    },
+    "prerelease": { "type": "boolean" },
+    "release_url": { "type": "string", "pattern": "^https://github\\.com/" },
+    "published_at": { "type": "string" },
+    "gap_platforms": {
+      "description": "Platforms this registry has to build, because the recipe takes them from our own releases.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["linux/amd64", "linux/arm64", "darwin/arm64"] }
+    },
+    "skipped_versions": {
+      "description": "Tags of releases between old_version and new_version. Nothing scanned them, so raising the constraint to new_version must exclude each one.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/tag" }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "size", "digest", "url"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "size": { "type": "integer", "minimum": 0 },
+          "digest": { "description": "GitHub's digest (sha256:<hex>), or null when it has none.", "type": ["string", "null"] },
+          "url": { "type": "string", "pattern": "^https://github\\.com/" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][0-9A-Za-z.+-]+)?$" },
+    "tag": { "type": "string", "pattern": "^[0-9A-Za-z._/+-]+$" }
+  }
+}

@@ -1,0 +1,61 @@
+# Looks for upstream releases newer than the allow-list and opens one version-bump PR per
+# app (DESIGN.md §7). The logic and its tests are in scripts/watch.py.
+name: watch
+
+on:
+  schedule:
+    - cron: "17 * * * *" # hourly, off the busy top of the hour
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Only this app (owner/repo). Empty means every recipe.
+        type: string
+        default: ""
+      dry_run:
+        description: Report what would happen, change nothing
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One run at a time, so two runs can't open the same PR.
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # push watch/** branches
+      pull-requests: write # open, update, label and close PRs
+      actions: write # start lint, build and scan on the PR branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.7
+        env:
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      # ETags of upstream responses. Unchanged ones answer 304, which is free.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/watch.json
+          key: watch-etags-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: watch-etags-
+      - name: Check upstream releases
+        id: watch
+        run: ./scripts/watch.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WATCH_PACKAGE: ${{ inputs.package }}
+          WATCH_DRY_RUN: ${{ inputs.dry_run }}
+          WATCH_CACHE: .cache/watch.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && steps.watch.outputs.cache_changed == 'true'
+        with:
+          path: .cache/watch.json
+          key: watch-etags-${{ github.run_id }}-${{ github.run_attempt }}

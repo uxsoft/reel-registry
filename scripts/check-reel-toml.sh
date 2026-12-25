@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Validates every pkgs/<owner>/<repo>/reel.toml:
 #   1. against schema/reel.schema.json (paths confined, no URLs, only known variables);
+#      the samples in schema/tests/ check the schema itself;
 #   2. every registry_file exists next to the sidecar and is a regular file, not a link.
 # Needs check-jsonschema on PATH (CI: pipx run check-jsonschema==<pinned>), or set
 # CHECK_JSONSCHEMA to the command to run.
@@ -15,7 +16,7 @@ fi
 
 check() { ${CHECK_JSONSCHEMA:-check-jsonschema} --schemafile schema/reel.schema.json "$@"; }
 
-check "${sidecars[@]}"
+check "${sidecars[@]}" schema/tests/valid/*.toml
 
 # The schema must keep rejecting each known-bad sidecar.
 for bad in schema/tests/invalid/*.toml; do

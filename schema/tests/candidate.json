@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "package": "up/app",
+  "alias": "app",
+  "old_version": "1.0.0",
+  "new_version": "1.2.0",
+  "tag": "v1.2.0",
+  "commit": "0000000000000000000000000000000000000064",
+  "prerelease": false,
+  "release_url": "https://github.com/up/app/releases/tag/v1.2.0",
+  "published_at": "2026-12-01T00:00:00Z",
+  "gap_platforms": [
+    "linux/arm64"
+  ],
+  "skipped_versions": [
+    "v1.1.0"
+  ],
+  "assets": [
+    {
+      "name": "app.tar.gz",
+      "size": 10,
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "url": "https://github.com/up/app/releases/download/v1.2.0/app.tar.gz"
+    }
+  ]
+}

@@ -1,0 +1,623 @@
+#!/usr/bin/env python3
+"""Opens one version-bump PR per app when upstream releases a version the allow-list
+doesn't approve yet, and starts the checks on it. Run by .github/workflows/watch.yml.
+
+It walks pkgs/**/registry.yaml, so adding a recipe is enough to have it watched. It never
+edits a recipe: the PR only adds candidates/<owner>/<repo>/<version>.json (see
+schema/candidate.schema.json).
+
+Needs yq (mikefarah) on PATH. Environment:
+  GITHUB_TOKEN        token for the API
+  GITHUB_REPOSITORY   this registry (default uxsoft/reel-registry)
+  WATCH_PACKAGE       only this <owner>/<repo>
+  WATCH_DRY_RUN       "true": report what would happen, change nothing
+  WATCH_CACHE         file for ETags and response bodies
+"""
+
+import base64
+import dataclasses
+import hashlib
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
+
+API = "https://api.github.com"
+LABEL = "version-bump"
+# Marks commits made by this script. A branch whose head lacks it was changed by someone
+# else (approve.yml, a maintainer) and is left alone.
+COMMIT_TRAILER = "Reel-Watch: candidate"
+TARGETS = ("linux/amd64", "linux/arm64", "darwin/arm64")
+# Stop while there is still room for other workflows that share the token's limit.
+RATE_LIMIT_RESERVE = 50
+MAX_WAIT_SECONDS = 60
+
+# The form policy/reel/allowlist.rego enforces.
+CONSTRAINT = re.compile(
+    r'^semver\("<= (\d+\.\d+\.\d+)"\)((?: && Version != "v?[0-9A-Za-z.+-]+")*)\Z'
+)
+YANKED = re.compile(r'Version != "([^"]+)"')
+SEMVER = re.compile(
+    r"^v?((0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+    r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)\Z",
+    re.ASCII,
+)
+NAME = re.compile(r"^(?!\.{1,2}$)[A-Za-z0-9._-]+\Z", re.ASCII)
+SHA = re.compile(r"^[0-9a-f]{40,64}\Z")
+
+
+class WatchError(Exception):
+    """A problem with one app. The others still run."""
+
+
+class RateLimited(Exception):
+    """Stop now, the next scheduled run continues."""
+
+
+# --- versions and recipes -------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class Version:
+    text: str  # without the v
+    key: tuple
+    prerelease: bool
+
+
+def parse_version(tag, prefix=""):
+    """The semver version of a tag, or None when it isn't one."""
+    if len(tag) > 100 or not tag.startswith(prefix):
+        return None
+    m = SEMVER.match(tag[len(prefix):])
+    if not m:
+        return None
+    text, major, minor, patch, pre = m.groups()
+    # Semver precedence: a pre-release sorts before its release, and numeric identifiers
+    # sort before alphanumeric ones.
+    pre_key = (1,)
+    if pre is not None:
+        pre_key = (0, tuple((0, int(i), "") if i.isdigit() else (1, 0, i) for i in pre.split(".")))
+    return Version(text, (int(major), int(minor), int(patch), pre_key), pre is not None)
+
+
+@dataclasses.dataclass
+class Recipe:
+    package: str
+    alias: str
+    approved: Version
+    yanked: set
+    prefix: str
+    prerelease: bool
+    gap_platforms: list
+
+
+def load_yaml(path):
+    out = subprocess.run(["yq", "-o=json", ".", str(path)], check=True, capture_output=True, text=True)
+    return json.loads(out.stdout)
+
+
+def gap_platforms(pkg, registry_repo):
+    """Platforms whose file comes from this registry's own releases (gap builds)."""
+    ours = f"https://github.com/{registry_repo}/releases/download/"
+    envs = pkg.get("supported_envs") or ["all"]
+    gaps = []
+    for target in TARGETS:
+        goos, goarch = target.split("/")
+        if not {target, goos, goarch, "all"} & set(envs):
+            continue
+        # aqua applies the first override that matches.
+        override = next(
+            (
+                o
+                for o in pkg.get("overrides") or []
+                if o.get("goos", goos) == goos
+                and o.get("goarch", goarch) == goarch
+                and (not o.get("envs") or {target, goos, goarch, "all"} & set(o["envs"]))
+            ),
+            {},
+        )
+        kind = override.get("type", pkg.get("type"))
+        url = override.get("url", pkg.get("url", ""))
+        if kind == "http" and url.startswith(ours):
+            gaps.append(target)
+    return gaps
+
+
+def parse_recipe(pkg, sidecar, registry_repo):
+    owner, repo = str(pkg.get("repo_owner", "")), str(pkg.get("repo_name", ""))
+    if not NAME.match(owner) or not NAME.match(repo):
+        raise WatchError(f"invalid repo_owner/repo_name {owner!r}/{repo!r}")
+    for key in ("version_filter", "version_source"):
+        if pkg.get(key):
+            raise WatchError(f"{key} is not supported by the watcher")
+    m = CONSTRAINT.match(pkg.get("version_constraint", ""))
+    if not m:
+        raise WatchError(f"version_constraint {pkg.get('version_constraint')!r} is not in the allow-list form")
+    aliases = pkg.get("aliases") or []
+    return Recipe(
+        package=f"{owner}/{repo}",
+        alias=aliases[0]["name"] if aliases else repo,
+        approved=parse_version(m[1]),
+        yanked={v.removeprefix("v") for v in YANKED.findall(m[2])},
+        prefix=pkg.get("version_prefix") or "",
+        prerelease=sidecar.get("watch", {}).get("prerelease", False) is True,
+        gap_platforms=gap_platforms(pkg, registry_repo),
+    )
+
+
+def candidate_releases(recipe, releases):
+    """Usable releases newer than the approved version, oldest first, as
+    (version, release, is_prerelease)."""
+    found = []
+    for release in releases:
+        version = parse_version(release["tag_name"], recipe.prefix)
+        if release["draft"] or version is None or version.key <= recipe.approved.key:
+            continue
+        if release["tag_name"].removeprefix(recipe.prefix).removeprefix("v") in recipe.yanked:
+            continue
+        found.append((version, release, release["prerelease"] or version.prerelease))
+    return sorted(found, key=lambda f: f[0].key)
+
+
+def build_candidate(recipe, newer, commit_of):
+    """The candidate metadata for the newest eligible release, or None."""
+    eligible = [f for f in newer if recipe.prerelease or not f[2]]
+    if not eligible:
+        return None
+    version, release, prerelease = eligible[-1]
+    tag = release["tag_name"]
+    return {
+        "schema": 1,
+        "package": recipe.package,
+        "alias": recipe.alias,
+        "old_version": recipe.approved.text,
+        "new_version": version.text,
+        "tag": tag,
+        "commit": commit_of(tag),
+        "prerelease": prerelease,
+        "release_url": f"https://github.com/{recipe.package}/releases/tag/{urllib.parse.quote(tag, safe='')}",
+        "published_at": release["published_at"],
+        "gap_platforms": recipe.gap_platforms,
+        # Raising the constraint to "<= new_version" would approve these too, although
+        # nothing scanned them. approve.yml has to exclude them.
+        "skipped_versions": [r["tag_name"] for v, r, _ in newer if v.key < version.key],
+        "assets": sorted(
+            (
+                {
+                    "name": a["name"],
+                    "size": a["size"],
+                    "digest": a.get("digest"),
+                    "url": a["browser_download_url"],
+                }
+                for a in release["assets"]
+                if a.get("state", "uploaded") == "uploaded"
+            ),
+            key=lambda a: a["name"],
+        ),
+    }
+
+
+def render(candidate):
+    return json.dumps(candidate, indent=2, ensure_ascii=False) + "\n"
+
+
+# --- pull request text ----------------------------------------------------------------
+
+
+def code(text):
+    """Untrusted text as a Markdown code span that is safe inside a table."""
+    clean = re.sub(r"[\x00-\x1f\x7f`]", "", str(text)).replace("|", "\\|")
+    return f"`{clean}`" if clean.strip() else "-"
+
+
+def title_of(c):
+    return f"{c['alias']} {c['old_version']} → {c['new_version']}"
+
+
+def marker_of(content):
+    return f"<!-- reel-watch:{hashlib.sha256(content.encode()).hexdigest()} -->"
+
+
+def body_of(c, path):
+    rows = [
+        ("Package", f"[{c['package']}](https://github.com/{c['package']})"),
+        ("Upstream tag", f"[{c['tag']}]({c['release_url']})" + (" (pre-release)" if c["prerelease"] else "")),
+        ("Commit", f"[{c['commit']}](https://github.com/{c['package']}/commit/{c['commit']})"),
+        ("Published", c["published_at"]),
+        ("Gap builds", ", ".join(c["gap_platforms"]) or "none"),
+        ("Skipped versions", ", ".join(code(v) for v in c["skipped_versions"][:50]) or "none"),
+    ]
+    lines = [
+        f"Upstream released a version that the allow-list doesn't approve yet. This PR only adds `{path}`.",
+        "It changes no version constraint. Approval does that, once every check passes.",
+        "",
+        "| | |",
+        "|---|---|",
+        *(f"| {k} | {v} |" for k, v in rows),
+        "",
+        "### Release assets",
+        "",
+        "| Asset | Size (bytes) | Digest |",
+        "|---|---|---|",
+        *(f"| {code(a['name'])} | {a['size']} | {code(a['digest'] or '')} |" for a in c["assets"][:100]),
+    ]
+    if len(c["assets"]) > 100:
+        lines += ["", f"…and {len(c['assets']) - 100} more, listed in the file."]
+    lines += ["", "Closing this PR rejects the version: the watcher won't open it again.", "", marker_of(render(c))]
+    return "\n".join(lines)
+
+
+# --- GitHub API -----------------------------------------------------------------------
+
+
+class GitHub:
+    def __init__(self, token, cache=None):
+        self.token = token
+        self.cache = cache or {}  # url -> {"etag", "body"}
+        self.used = set()
+        self.cache_changed = False
+        self.stopped = False  # by the rate limit
+        self.stats = {"requests": 0, "not_modified": 0}
+        self.remaining = None
+
+    def _send(self, method, url, data, headers):
+        request = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=30) as r:
+                return r.status, r.headers, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers, e.read()
+
+    def request(self, method, path, body=None, ok_missing=False, conditional=False):
+        if self.remaining is not None and self.remaining < RATE_LIMIT_RESERVE:
+            raise RateLimited(f"only {self.remaining} requests left in this window")
+        url = API + path
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "reel-registry-watch",
+        }
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        cached = self.cache.get(url) if conditional else None
+        if cached:
+            headers["If-None-Match"] = cached["etag"]
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
+
+        for attempt in range(3):
+            self.stats["requests"] += 1
+            try:
+                status, reply, raw = self._send(method, url, data, headers)
+            except OSError as e:
+                # A write may have gone through, so only reads are repeated.
+                if method == "GET" and attempt < 2:
+                    time.sleep(2**attempt)
+                    continue
+                raise WatchError(f"{method} {path}: {e}") from e
+            if reply.get("X-RateLimit-Remaining", "").isdigit():
+                self.remaining = int(reply["X-RateLimit-Remaining"])
+            if status in (403, 429):
+                wait = self._rate_limit_wait(reply, raw)
+                if wait is not None:
+                    if wait > MAX_WAIT_SECONDS or attempt == 2:
+                        raise RateLimited(f"GitHub asks to wait {wait}s")
+                    time.sleep(wait)
+                    continue
+            if status >= 500 and method == "GET" and attempt < 2:
+                time.sleep(2**attempt)
+                continue
+            break
+
+        if conditional:
+            self.used.add(url)
+        if status == 304 and cached:
+            self.stats["not_modified"] += 1
+            return cached["body"]
+        if status == 404 and ok_missing:
+            return None
+        if not 200 <= status < 300:
+            try:
+                message = json.loads(raw).get("message", "")
+            except (ValueError, AttributeError):
+                message = ""
+            raise WatchError(f"{method} {path}: HTTP {status} {message}".strip())
+        result = json.loads(raw) if raw else None
+        if conditional and reply.get("ETag"):
+            self.cache[url] = {"etag": reply["ETag"], "body": result}
+            self.cache_changed = True
+        return result
+
+    @staticmethod
+    def _rate_limit_wait(reply, raw):
+        """Seconds to wait, or None when this 403/429 isn't about rate limits."""
+        if reply.get("Retry-After", "").isdigit():
+            return int(reply["Retry-After"])
+        if reply.get("X-RateLimit-Remaining") == "0":
+            return max(1, int(reply.get("X-RateLimit-Reset", "0")) - int(time.time()) + 1)
+        if b"rate limit" in raw.lower():
+            return MAX_WAIT_SECONDS
+        return None
+
+    def get(self, path, **kwargs):
+        return self.request("GET", path, **kwargs)
+
+    def pages(self, path):
+        page, items = 1, []
+        while True:
+            batch = self.get(f"{path}&per_page=100&page={page}")
+            items += batch
+            if len(batch) < 100:
+                return items
+            page += 1
+
+
+def resolve_commit(gh, package, tag):
+    """The commit a tag points at now, following annotated tags."""
+    ref = gh.get(f"/repos/{package}/git/ref/tags/{urllib.parse.quote(tag, safe='')}", conditional=True)
+    target = ref["object"]
+    for _ in range(5):
+        if not SHA.match(target["sha"]):
+            break
+        if target["type"] == "commit":
+            return target["sha"]
+        if target["type"] != "tag":
+            break
+        target = gh.get(f"/repos/{package}/git/tags/{target['sha']}", conditional=True)["object"]
+    raise WatchError(f"tag {tag} doesn't point at a commit")
+
+
+# --- keeping the PR in line with upstream ---------------------------------------------
+
+
+class Watcher:
+    def __init__(self, gh, repo, dry_run=False, log=print):
+        self.gh, self.repo, self.dry_run, self.log = gh, repo, dry_run, log
+        self.owner = repo.split("/")[0]
+        self._base = self._workflows = self._open = None
+
+    @property
+    def base(self):
+        if self._base is None:
+            self._base = self.gh.get(f"/repos/{self.repo}")["default_branch"]
+        return self._base
+
+    @property
+    def workflows(self):
+        if self._workflows is None:
+            self._workflows = self.workflows_on(self.base)
+        return self._workflows
+
+    @property
+    def open_prs(self):
+        if self._open is None:
+            self._open = self.gh.pages(f"/repos/{self.repo}/pulls?state=open")
+        return self._open
+
+    def workflows_on(self, ref):
+        files = self.gh.get(
+            f"/repos/{self.repo}/contents/.github/workflows?ref={urllib.parse.quote(ref, safe='')}", ok_missing=True
+        )
+        return {f["name"] for f in files or []}
+
+    def find_pr(self, branch):
+        """The PR for a branch in any state, preferring an open one."""
+        head = urllib.parse.quote(f"{self.owner}:{branch}", safe="")
+        prs = self.gh.pages(f"/repos/{self.repo}/pulls?state=all&head={head}")
+        prs = [p for p in prs if p["head"]["ref"] == branch]
+        return next((p for p in prs if p["state"] == "open"), prs[0] if prs else None)
+
+    def check(self, recipe):
+        """Handles one recipe and returns a line for the summary."""
+        releases = self.gh.get(f"/repos/{recipe.package}/releases?per_page=100", conditional=True)
+        candidate = build_candidate(
+            recipe, candidate_releases(recipe, releases), lambda tag: resolve_commit(self.gh, recipe.package, tag)
+        )
+        if candidate is None:
+            return f"up to date at {recipe.approved.text}"
+
+        path = f"candidates/{recipe.package}/{candidate['new_version']}.json"
+        branch = f"watch/{recipe.package}/{candidate['new_version']}"
+        title = title_of(candidate)
+        pr = self.find_pr(branch)
+        if pr and pr["state"] != "open":
+            state = "merged" if pr.get("merged_at") else "closed"
+            return f"{title}: #{pr['number']} is {state}, skipped"
+        if self.dry_run:
+            action = f"#{pr['number']} is open" if pr else "would open a PR"
+            return f"{title}: {action} (dry run)"
+
+        needed = ["lint.yml", "scan.yml"] + (["build.yml"] if candidate["gap_platforms"] else [])
+        head, old, status = self.sync_branch(branch, path, candidate, needed)
+        if status == "foreign" and pr is None:
+            raise WatchError(f"branch {branch} exists with commits the watcher didn't make, and has no PR")
+        pr, outcome = self.sync_pr(pr, branch, path, candidate, old, status)
+        self.supersede(recipe, candidate, pr["number"])
+        # Commits by others (approve.yml, a maintainer) run their own checks.
+        if status != "foreign":
+            self.dispatch(branch, path, head, needed)
+        return f"{title}: {outcome} #{pr['number']}"
+
+    def sync_branch(self, branch, path, candidate, needed):
+        """Makes the branch hold the candidate file. Returns (head SHA, previous
+        candidate, "created" | "updated" | "unchanged" | "foreign")."""
+        git = f"/repos/{self.repo}/git"
+        content = render(candidate)
+        ref_path = urllib.parse.quote(f"heads/{branch}")
+        ref = self.gh.get(f"{git}/ref/{ref_path}", ok_missing=True)
+        old = None
+        if ref:
+            head = ref["object"]["sha"]
+            if COMMIT_TRAILER not in self.gh.get(f"{git}/commits/{head}")["message"]:
+                self.log(f"{branch}: has other commits, not touching it")
+                return head, None, "foreign"
+            file = self.gh.get(f"/repos/{self.repo}/contents/{urllib.parse.quote(path)}?ref={head}", ok_missing=True)
+            text = base64.b64decode(file["content"]).decode() if file else ""
+            # A branch older than a workflow can't run it, so move it to the current base.
+            missing = (set(needed) & self.workflows) - self.workflows_on(head)
+            if text == content and not missing:
+                return head, candidate, "unchanged"
+            try:
+                old = json.loads(text)
+            except ValueError:
+                old = None
+
+        base = self.gh.get(f"{git}/ref/heads/{urllib.parse.quote(self.base)}")["object"]["sha"]
+        tree = self.gh.request(
+            "POST",
+            f"{git}/trees",
+            {
+                "base_tree": self.gh.get(f"{git}/commits/{base}")["tree"]["sha"],
+                "tree": [{"path": path, "mode": "100644", "type": "blob", "content": content}],
+            },
+        )["sha"]
+        message = f"{title_of(candidate)}\n\n{COMMIT_TRAILER}"
+        commit = self.gh.request("POST", f"{git}/commits", {"message": message, "tree": tree, "parents": [base]})["sha"]
+        if ref:
+            self.gh.request("PATCH", f"{git}/refs/{ref_path}", {"sha": commit, "force": True})
+            return commit, old, "updated"
+        self.gh.request("POST", f"{git}/refs", {"ref": f"refs/heads/{branch}", "sha": commit})
+        return commit, None, "created"
+
+    def sync_pr(self, pr, branch, path, candidate, old, status):
+        issues = f"/repos/{self.repo}/issues"
+        text = {"title": title_of(candidate), "body": body_of(candidate, path)}
+        outcome = "unchanged"
+        if pr is None:
+            pr = self.gh.request("POST", f"/repos/{self.repo}/pulls", {**text, "head": branch, "base": self.base})
+            outcome = "opened"
+        elif status != "foreign" and (
+            pr["title"] != text["title"] or marker_of(render(candidate)) not in (pr["body"] or "")
+        ):
+            self.gh.request("PATCH", f"/repos/{self.repo}/pulls/{pr['number']}", text)
+            outcome = "updated"
+        elif status == "updated":
+            outcome = "updated"
+        if LABEL not in {label["name"] for label in pr.get("labels", [])}:
+            self.gh.request("POST", f"{issues}/{pr['number']}/labels", {"labels": [LABEL]})
+        if old and old.get("commit") != candidate["commit"]:
+            note = (
+                f"⚠️ Upstream moved the tag {code(candidate['tag'])}: it was {code(old.get('commit'))} and is now "
+                f"{code(candidate['commit'])}. The checks run again on the new commit."
+            )
+            self.gh.request("POST", f"{issues}/{pr['number']}/comments", {"body": note})
+        return pr, outcome
+
+    def supersede(self, recipe, candidate, number):
+        """Closes this app's PRs for older versions."""
+        prefix = f"watch/{recipe.package}/"
+        new = parse_version(candidate["new_version"])
+        for pr in self.open_prs:
+            ref, head_repo = pr["head"]["ref"], pr["head"]["repo"]
+            if pr["number"] == number or not ref.startswith(prefix):
+                continue
+            if not head_repo or head_repo["full_name"].lower() != self.repo.lower():
+                continue  # a fork may use any branch name
+            version = parse_version(ref[len(prefix):])
+            if version is None or version.key >= new.key:
+                continue
+            self.gh.request(
+                "POST", f"/repos/{self.repo}/issues/{pr['number']}/comments", {"body": f"Superseded by #{number}."}
+            )
+            self.gh.request("PATCH", f"/repos/{self.repo}/pulls/{pr['number']}", {"state": "closed"})
+            self.gh.request("DELETE", f"/repos/{self.repo}/git/refs/{urllib.parse.quote(f'heads/{ref}')}")
+            self.log(f"#{pr['number']} superseded by #{number}")
+
+    def dispatch(self, branch, path, head, needed):
+        """Starts each workflow on the PR branch, unless it already ran for this commit."""
+        for workflow in needed:
+            if workflow not in self.workflows:
+                self.log(f"::warning::{workflow} isn't on {self.base} yet, not started for {branch}")
+                continue
+            base = f"/repos/{self.repo}/actions/workflows/{workflow}"
+            if self.gh.get(f"{base}/runs?head_sha={head}&per_page=1")["total_count"]:
+                continue
+            inputs = {} if workflow == "lint.yml" else {"candidate": path}
+            self.gh.request("POST", f"{base}/dispatches", {"ref": branch, "inputs": inputs})
+            self.log(f"started {workflow} on {branch}")
+
+
+# --- entry point ----------------------------------------------------------------------
+
+
+def run(root, gh, repo, only="", dry_run=False, log=print):
+    """Checks every recipe. Returns ([(app, result)], failed)."""
+    watcher = Watcher(gh, repo, dry_run, log)
+    results, failed = [], False
+    for path in sorted(root.glob("pkgs/**/registry.yaml")):
+        name = path.parent.relative_to(root / "pkgs").as_posix()
+        if only and name.lower() != only.lower():
+            continue
+        try:
+            sidecar_path = path.with_name("reel.toml")
+            sidecar = tomllib.loads(sidecar_path.read_text()) if sidecar_path.exists() else {}
+            for pkg in load_yaml(path)["packages"]:
+                results.append((name, watcher.check(parse_recipe(pkg, sidecar, repo))))
+        except RateLimited as e:
+            gh.stopped = True
+            log(f"::warning::Stopped at {name}, the next run continues: {e}")
+            results.append((name, f"stopped by the rate limit: {e}"))
+            break
+        except Exception as e:  # one app's failure must not stop the others
+            failed = True
+            detail = " ".join(f"{type(e).__name__}: {e}".split())
+            log(f"::error::{name}: {detail}")
+            results.append((name, f"failed: {detail}"))
+    if only and not results:
+        failed = True
+        log(f"::error::no recipe for {only!r}")
+    return results, failed
+
+
+def main():
+    root = pathlib.Path(__file__).resolve().parent.parent
+    only = os.environ.get("WATCH_PACKAGE", "").strip()
+    cache_path = os.environ.get("WATCH_CACHE")
+    cache = {}
+    if cache_path and os.path.exists(cache_path):
+        try:
+            cache = json.loads(pathlib.Path(cache_path).read_text())
+        except ValueError:
+            print("ignoring an unreadable ETag cache")
+
+    gh = GitHub(os.environ.get("GITHUB_TOKEN", ""), cache)
+    results, failed = run(
+        root,
+        gh,
+        os.environ.get("GITHUB_REPOSITORY") or "uxsoft/reel-registry",
+        only,
+        os.environ.get("WATCH_DRY_RUN") == "true",
+    )
+
+    for name, result in results:
+        print(f"{name}: {result}")
+    print(f"{gh.stats['requests']} API requests, {gh.stats['not_modified']} not modified (304), {gh.remaining} left")
+
+    if cache_path and gh.cache_changed:
+        # A complete run drops entries nothing asked for any more.
+        keep = gh.cache if only or failed or gh.stopped else {u: e for u, e in gh.cache.items() if u in gh.used}
+        path = pathlib.Path(cache_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(keep))
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        with open(output, "a") as f:
+            f.write(f"cache_changed={'true' if gh.cache_changed else 'false'}\n")
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a") as f:
+            f.write("| App | Result |\n|---|---|\n")
+            f.writelines(f"| {name} | {code(result)} |\n" for name, result in results)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

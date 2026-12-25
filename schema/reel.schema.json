@@ -13,6 +13,18 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9._-]+$"
     },
+    "watch": {
+      "description": "Settings for this registry's release watcher (watch.yml). The reel helper ignores them.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "prerelease": {
+          "description": "Also propose upstream pre-releases. Off by default.",
+          "type": "boolean"
+        }
+      }
+    },
     "linux": {
       "type": "object",
       "additionalProperties": false,
