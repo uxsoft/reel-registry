@@ -1,0 +1,224 @@
+{
+  "schema": 1,
+  "package": "uxsoft/girard-rs",
+  "alias": "girard",
+  "version": "0.1.67",
+  "tag": "v0.1.67",
+  "verdict": "passed",
+  "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "scanned_at": "2026-12-01T00:00:00Z",
+  "run": {
+    "id": 1,
+    "attempt": 1,
+    "url": "https://github.com/uxsoft/reel-registry/actions/runs/1",
+    "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+    "candidate_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "archives": [
+    {
+      "platform": "linux/amd64",
+      "name": "girard-0.1.67-linux-x86_64.tar.gz",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.67/girard-0.1.67-linux-x86_64.tar.gz",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "source": "upstream"
+    },
+    {
+      "platform": "linux/arm64",
+      "name": "girard-0.1.67-linux-aarch64.tar.gz",
+      "url": "https://github.com/uxsoft/reel-registry/releases/download/girard-rs-v0.1.67/girard-0.1.67-linux-aarch64.tar.gz",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "source": "gap-build"
+    },
+    {
+      "platform": "darwin/arm64",
+      "name": "girard-0.1.67-macos-arm64.tar.gz",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.67/girard-0.1.67-macos-arm64.tar.gz",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "source": "upstream"
+    }
+  ],
+  "checks": [
+    {
+      "id": "gap-build",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "checksum:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "provenance:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "clamav:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "yara:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "files:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "virustotal:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "checksum:linux/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "provenance:linux/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "clamav:linux/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "yara:linux/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "files:linux/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "virustotal:linux/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "checksum:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "provenance:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "clamav:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "yara:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "files:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "virustotal:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/amd64:ubuntu:22.04",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/amd64:archlinux:latest",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/arm64:ubuntu:22.04",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "smoke:darwin/arm64:macos-15",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "osv",
+      "status": "pass",
+      "blocking": false,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "cargo-audit",
+      "status": "pass",
+      "blocking": false,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "scorecard",
+      "status": "pass",
+      "blocking": false,
+      "summary": "ok",
+      "findings": []
+    }
+  ]
+}

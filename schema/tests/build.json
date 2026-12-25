@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "package": "up/app",
+  "version": "1.2.0",
+  "commit": "0000000000000000000000000000000000000064",
+  "archives": [
+    {
+      "platform": "linux/arm64",
+      "name": "app-1.2.0-linux-aarch64.tar.gz",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}
