@@ -65,3 +65,8 @@ test_reel_gate_override_with_a_range if {
 test_reel_gate_yanked_but_approved if {
 	count(reel_gate_messages(`Version in ["v0.10.1"]`, [reel_yank_entry, reel_catch_all_entry], "still approved")) == 1
 }
+
+test_reel_gate_empty_list_next_to_a_yank if {
+	result := deny with input as [reel_gate_pkg("Version in []", [reel_yank_entry, reel_catch_all_entry])]
+	count(result) == 0
+}
