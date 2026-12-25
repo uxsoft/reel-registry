@@ -44,7 +44,7 @@ packages:
         files:
           - name: steam-in-rust
     # reel allow-list (DESIGN.md §5.1). Only the CI bot edits the constraints below.
-    version_constraint: Version in ["v0.24.1"]
+    version_constraint: Version in ["v0.24.0"]
     version_overrides:
       # No no_asset here: mise checks no_asset first and would print "no asset released"
       # instead of this message. error_message alone makes the install fail.
