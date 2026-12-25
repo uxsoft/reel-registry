@@ -1,0 +1,4 @@
+app_id = "x"
+[linux.desktop]
+file = "a.desktop"
+exec = "/usr/bin/sh"

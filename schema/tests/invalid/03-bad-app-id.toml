@@ -1,0 +1,3 @@
+app_id = "x y"
+[macos]
+app = "X.app"

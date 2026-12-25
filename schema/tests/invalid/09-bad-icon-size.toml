@@ -1,0 +1,5 @@
+app_id = "x"
+[[linux.icons]]
+src = "a.png"
+size = "big"
+name = "x"

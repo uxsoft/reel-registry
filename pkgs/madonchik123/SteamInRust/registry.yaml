@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/aquaproj/aqua/v2.66.7/json-schema/registry.json
+packages:
+  - type: github_release
+    repo_owner: madonchik123
+    repo_name: SteamInRust
+    aliases:
+      - name: steam-in-rust # mise use -g aqua:steam-in-rust
+    description: The Steam desktop client, rewritten in Rust
+    supported_envs:
+      - linux/amd64
+      - linux/arm64
+      - darwin/arm64
+    # macOS: upstream dmg. Its root holds SteamInRust.app (and an /Applications link).
+    # The bundle's CFBundleExecutable is steam-rs (a universal binary).
+    asset: SteamInRust-{{trimV .Version}}-macos.dmg
+    format: dmg
+    checksum:
+      type: github_release
+      asset: SHA256SUMS-macos.txt
+      algorithm: sha256
+    files:
+      - name: steam-in-rust
+        src: SteamInRust.app/Contents/MacOS/steam-rs
+    overrides:
+      - goos: linux
+        # Upstream has no Linux builds, so this uses reel-registry gap builds (ticket 4,
+        # which owns the archive layout). Until those releases exist, Linux installs
+        # fail with a 404.
+        type: http
+        url: https://github.com/uxsoft/reel-registry/releases/download/SteamInRust-v{{trimV .Version}}/steam-in-rust-{{trimV .Version}}-linux-{{.Arch}}.tar.gz
+        format: tar.gz
+        replacements:
+          amd64: x86_64
+          arm64: aarch64
+        checksum:
+          type: http
+          url: https://github.com/uxsoft/reel-registry/releases/download/SteamInRust-v{{trimV .Version}}/SHA256SUMS
+          algorithm: sha256
+        files:
+          - name: steam-in-rust
+    # reel allow-list (DESIGN.md §5.1). Only the CI bot edits the constraints below.
+    version_constraint: semver("<= 0.24.1")
+    version_overrides:
+      # No no_asset here: mise checks no_asset first and would print "no asset released"
+      # instead of this message. error_message alone makes the install fail.
+      - version_constraint: "true"
+        error_message: "This version has not been scanned by reel-registry yet. Pin the newest approved version or retry later."

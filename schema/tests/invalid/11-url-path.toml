@@ -1,0 +1,3 @@
+app_id = "x"
+[linux.desktop]
+file = "https://x/a.desktop"

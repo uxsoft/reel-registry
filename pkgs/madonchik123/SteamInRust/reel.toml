@@ -1,0 +1,17 @@
+#:schema ../../../schema/reel.schema.json
+# Desktop integration for madonchik123/SteamInRust. Upstream ships no Linux desktop
+# files, so the registry supplies them (files/, see files/README.md).
+app_id = "steam-in-rust"
+
+[linux.desktop]
+registry_file = "files/steam-in-rust.desktop"
+exec = "{install_dir}/steam-in-rust"
+
+[[linux.icons]]
+# Copied byte for byte from upstream assets/icon-256.png at tag v0.24.1.
+registry_file = "files/steam-in-rust.png"
+size = "256x256"
+name = "steam-in-rust"
+
+[macos]
+app = "SteamInRust.app"

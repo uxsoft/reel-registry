@@ -1,0 +1,4 @@
+app_id = "x"
+[linux.desktop]
+template = "a.in"
+substitute = { A = "https://evil" }

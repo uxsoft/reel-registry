@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/uxsoft/reel-registry/main/schema/reel.schema.json",
+  "title": "reel.toml",
+  "description": "Desktop-integration sidecar for a reel-registry package (pkgs/<owner>/<repo>/reel.toml). Paths may use {version} (without the v), {arch} (x86_64 or aarch64) and {install_dir}. Install-dir paths are relative to the mise install dir; registry_file paths are relative to the sidecar's folder. No path may be absolute, contain '..', or be a URL.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["app_id"],
+  "anyOf": [{ "required": ["linux"] }, { "required": ["macos"] }],
+  "properties": {
+    "app_id": {
+      "description": "Base name for the .desktop file and the icon.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "linux": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "desktop": { "$ref": "#/$defs/desktop" },
+        "icons": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/icon" }
+        },
+        "icon_tree": {
+          "description": "A hicolor-style icon tree in the install dir, copied as it is.",
+          "$ref": "#/$defs/install_path"
+        }
+      }
+    },
+    "macos": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app"],
+      "properties": {
+        "app": {
+          "description": "Path in the install dir of the .app bundle.",
+          "allOf": [{ "$ref": "#/$defs/install_path" }, { "pattern": "\\.app$" }]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "install_path": {
+      "description": "A relative path inside the mise install dir. Variables: {version}, {arch}.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?![/\\\\])(?!.*(^|/)\\.\\.(/|$))(?![A-Za-z][A-Za-z0-9+.-]*:)(?:[^{}]|\\{(?:version|arch)\\})+$"
+    },
+    "registry_path": {
+      "description": "A relative path inside the sidecar's own registry folder, under files/. No variables.",
+      "type": "string",
+      "pattern": "^files/(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$"
+    },
+    "value": {
+      "description": "A string that may use {version}, {arch} and {install_dir}.",
+      "type": "string",
+      "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]*://)(?:[^{}]|\\{(?:version|arch|install_dir)\\})*$"
+    },
+    "exec": {
+      "description": "Replaces the program path in Exec/TryExec; arguments such as %f are kept. Must be inside the install dir.",
+      "type": "string",
+      "pattern": "^\\{install_dir\\}/(?!.*(^|/)\\.\\.(/|$))(?:[^{}\\s]|\\{(?:version|arch)\\})+$"
+    },
+    "desktop": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "description": "Path in the install dir of a ready .desktop file.",
+          "$ref": "#/$defs/install_path"
+        },
+        "template": {
+          "description": "Path in the install dir of a template with @KEY@ placeholders.",
+          "$ref": "#/$defs/install_path"
+        },
+        "substitute": {
+          "description": "Values for the template's @KEY@ placeholders.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[A-Z][A-Z0-9_]*$" },
+          "additionalProperties": { "$ref": "#/$defs/value" }
+        },
+        "registry_file": {
+          "description": "A .desktop file in the registry next to the sidecar.",
+          "allOf": [{ "$ref": "#/$defs/registry_path" }, { "pattern": "\\.desktop$" }]
+        },
+        "exec": { "$ref": "#/$defs/exec" }
+      },
+      "oneOf": [
+        { "required": ["file"], "not": { "anyOf": [{ "required": ["template"] }, { "required": ["substitute"] }, { "required": ["registry_file"] }] } },
+        { "required": ["template", "substitute"], "not": { "anyOf": [{ "required": ["file"] }, { "required": ["registry_file"] }] } },
+        { "required": ["registry_file"], "not": { "anyOf": [{ "required": ["file"] }, { "required": ["template"] }, { "required": ["substitute"] }] } }
+      ]
+    },
+    "icon": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["size", "name"],
+      "properties": {
+        "src": { "$ref": "#/$defs/install_path" },
+        "registry_file": { "$ref": "#/$defs/registry_path" },
+        "size": {
+          "type": "string",
+          "pattern": "^(scalable|[1-9][0-9]*x[1-9][0-9]*)$"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+$"
+        }
+      },
+      "oneOf": [
+        { "required": ["src"], "not": { "required": ["registry_file"] } },
+        { "required": ["registry_file"], "not": { "required": ["src"] } }
+      ]
+    }
+  }
+}

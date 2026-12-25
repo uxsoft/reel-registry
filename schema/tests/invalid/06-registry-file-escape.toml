@@ -1,0 +1,3 @@
+app_id = "x"
+[linux.desktop]
+registry_file = "files/../../x.desktop"

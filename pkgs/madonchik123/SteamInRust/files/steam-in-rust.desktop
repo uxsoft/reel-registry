@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=SteamInRust
+GenericName=Game Launcher
+Comment=Native Steam client written in Rust
+# reel rewrites the program path in Exec and TryExec to the mise install dir.
+Exec=steam-in-rust %U
+TryExec=steam-in-rust
+Icon=steam-in-rust
+Terminal=false
+Categories=Game;
+Keywords=steam;games;library;store;
+StartupNotify=true

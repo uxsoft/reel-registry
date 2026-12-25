@@ -1,0 +1,108 @@
+name: lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  aqua:
+    name: aqua registry (generate + conftest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.7
+        env:
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - name: registry.yaml is up to date
+        run: |
+          argd generate-registry
+          if ! git diff --exit-code -- registry.yaml; then
+            echo "::error file=registry.yaml::registry.yaml is out of date. Run 'aqua-registry gr' (argd gr) and commit the result."
+            exit 1
+          fi
+        env:
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - name: Policy unit tests
+        run: conftest verify --policy policy
+      - name: Policies (aqua + reel aliases + allow-list)
+        run: conftest test --policy policy --all-namespaces --combine registry.yaml pkgs/*/*/registry.yaml pkgs/*/*/pkg.yaml
+
+  schema:
+    name: aqua JSON Schema
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Validates the root registry.yaml. It leaves ajv on PATH and registry.json in the
+      # working directory, which the next step reuses for each package file.
+      - uses: aquaproj/registry-action/validate-json-schema@63f797c47a1c66ecf7a4bc4e07eb41360249190a # v0.2.4
+        with:
+          ref: v2.66.7
+      - name: Validate pkgs/**/registry.yaml
+        run: |
+          for f in pkgs/*/*/registry.yaml; do
+            ajv --spec=draft2020 -c ajv-formats -s registry.json -d "$f"
+          done
+
+  reel-toml:
+    name: reel.toml schema
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: ./scripts/check-reel-toml.sh
+        env:
+          CHECK_JSONSCHEMA: pipx run check-jsonschema==0.40.0
+
+  desktop:
+    name: desktop-file-validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends desktop-file-utils
+      - name: Validate registry-supplied .desktop files
+        run: |
+          shopt -s nullglob
+          files=(pkgs/*/*/files/*.desktop)
+          if [ "${#files[@]}" -eq 0 ]; then echo "no .desktop files"; exit 0; fi
+          desktop-file-validate "${files[@]}"
+          echo "${#files[@]} file(s) valid"
+
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.7
+        env:
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - run: actionlint -color

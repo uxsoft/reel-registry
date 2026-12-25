@@ -1,0 +1,14 @@
+#:schema ../../../schema/reel.schema.json
+# Desktop integration for uxsoft/girard-rs. girard ships an FHS tree, so reel copies
+# its files as they are and only rewrites Exec.
+app_id = "dev.uxsoft.Girard"
+
+[linux]
+icon_tree = "girard-{version}-linux-{arch}/share/icons/hicolor" # every size
+
+[linux.desktop]
+file = "girard-{version}-linux-{arch}/share/applications/dev.uxsoft.Girard.desktop"
+exec = "{install_dir}/girard-{version}-linux-{arch}/bin/girard" # replaces the bare Exec=girard
+
+[macos]
+app = "girard-{version}-macos-arm64/Girard.app"
