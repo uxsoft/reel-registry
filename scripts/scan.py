@@ -642,12 +642,27 @@ def render_desktop(text, exec_path):
     return re.sub(r"^((?:Try)?Exec\s*=\s*)(.*)$", replace, text, flags=re.M)
 
 
+def read_sidecar(package):
+    """reel.toml, or None for a command-line program such as reel itself."""
+    path = ROOT / "pkgs" / package / "reel.toml"
+    return tomllib.loads(path.read_text()) if path.exists() else None
+
+
+def version_args(sidecar):
+    """What the smoke test starts the program with. Without any, it doesn't start it."""
+    if sidecar is None:
+        return ["--version"]
+    return (sidecar.get("scan") or {}).get("version_args", [])
+
+
 def check_files(check_id, plan, a, tree, folder):
     """The program, and every file reel.toml points at, are in the archive."""
     for relative in a["files"]:
         inside(tree, relative)
     package_dir = ROOT / "pkgs" / plan["package"]
-    sidecar = tomllib.loads((package_dir / "reel.toml").read_text())
+    sidecar = read_sidecar(plan["package"])
+    if sidecar is None:
+        return result(check_id, "pass", "the program is in the archive, and there is no reel.toml")
     goos, goarch = a["platform"].split("/")
     values = {
         "version": plan["version"],
@@ -1092,9 +1107,8 @@ def command_prepare(path, registry_dir):
     run("argd", "generate-registry", cwd=ROOT)
     pathlib.Path(registry_dir).mkdir(parents=True)
     shutil.copyfile(ROOT / "registry.yaml", pathlib.Path(registry_dir) / "registry.yaml")
-    sidecar = tomllib.loads((ROOT / "pkgs" / plan["package"] / "reel.toml").read_text())
-    version_args = (sidecar.get("scan") or {}).get("version_args", [])
-    output(plan=plan, results=results, smoke=smoke_legs(plan), version_args=" ".join(version_args), program=plan["archives"][0]["program"])
+    args = " ".join(version_args(read_sidecar(plan["package"])))
+    output(plan=plan, results=results, smoke=smoke_legs(plan), version_args=args, program=plan["archives"][0]["program"])
 
 
 def with_work(function, *args, **kwargs):
