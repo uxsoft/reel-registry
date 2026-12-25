@@ -34,6 +34,7 @@ NEEDS_MAINTAINER = "needs-maintainer"
 MARKER = "<!-- reel-approve -->"
 LINT_WAIT = 10 * 60
 MERGE_ATTEMPTS = 5
+MAX_SCAN_ATTEMPTS = 4
 
 
 class Outdated(Exception):
@@ -157,6 +158,20 @@ def changed_since(gh, record):
     return [scan.result("unchanged", "fail", p) for p in problems]
 
 
+def scan_again(gh, run_info, blockers, sleep=time.sleep):
+    """Repeats the failed jobs when GitHub's lack of runners is all that went wrong, which
+    happens a lot with macOS. The new attempt starts approve.yml again."""
+    if run_info["run_attempt"] >= MAX_SCAN_ATTEMPTS or not all(b["summary"].startswith(scan.NO_RUNNER) for b in blockers):
+        return False
+    path = f"/repos/{REPO}/actions/runs/{run_info['id']}"
+    for _ in range(30):  # the run that started us is about to end
+        if gh.get(path)["status"] == "completed":
+            gh.request("POST", f"{path}/rerun-failed-jobs")
+            return True
+        sleep(10)
+    return False
+
+
 # --- the outcome ----------------------------------------------------------------------
 
 
@@ -184,7 +199,7 @@ def comment_body(decision, run_id, done=None):
                 "```",
             ]
         else:
-            lines.append(f"After a temporary problem, scan again with `gh run rerun {run_id} -R {REPO}`. Closing this PR rejects the version.")
+            lines.append(f"After a temporary problem, scan again with `gh run rerun {run_id} -R {REPO} --failed`. Closing this PR rejects the version.")
     warnings = [c for c in record["checks"] if c["status"] == "warn"]
     if warnings:
         lines += ["", f"<details><summary>{len(warnings)} warnings, which don't block</summary>", "", "| Check | Result |", "|---|---|"]
@@ -314,6 +329,8 @@ def approve(gh, publisher, run_id, record, accept_reason="", actor="", sleep=tim
             "at": scan.utc_now(),
         }
         decision.blockers = []
+    if decision.blockers and scan_again(gh, run_info, decision.blockers, sleep):
+        return f"#{number}: GitHub had no free runner, so the scan runs again (attempt {run_info['run_attempt'] + 1})"
     record["verdict"] = "blocked" if decision.blockers else "passed"
     if not decision.blockers:
         lint = lint_blocker(gh, pr["head"]["sha"], sleep)

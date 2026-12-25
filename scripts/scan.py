@@ -38,6 +38,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY") or "uxsoft/reel-registry"
 ADVISORY = ("osv", "cargo-audit", "scorecard")
 MAX_ACCEPTABLE_ENGINES = 2
 DID_NOT_RUN = "did not run"
+NO_RUNNER = "GitHub had no free runner"
 
 MAX_ARCHIVE = 2 * 1024**3
 MAX_TREE = 8 * 1024**3
@@ -1005,6 +1006,8 @@ def smoke_results(plan, jobs):
             results.append(result(smoke_id(leg), "fail", f"{DID_NOT_RUN}, because an earlier check failed"))
         elif job["conclusion"] == "success":
             results.append(result(smoke_id(leg), "pass", "installs with mise, and the start check passed"))
+        elif job["conclusion"] == "cancelled" and not job.get("runner_name"):
+            results.append(result(smoke_id(leg), "fail", f"{NO_RUNNER}: {job['html_url']}"))
         else:
             results.append(result(smoke_id(leg), "fail", f"{job['conclusion']}: {job['html_url']}"))
     return results

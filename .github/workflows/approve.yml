@@ -31,7 +31,7 @@ jobs:
       contents: write # commit the approval and merge
       pull-requests: write # label, comment and merge
       issues: write # labels that don't exist yet
-      actions: read # the scan run, its record and the lint run
+      actions: write # read the scan and lint runs, and repeat a scan that found no free runner
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

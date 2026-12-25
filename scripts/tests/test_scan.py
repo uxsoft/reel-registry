@@ -307,6 +307,11 @@ class Record(unittest.TestCase):
         statuses = [r["status"] for r in scan.smoke_results(plan(), jobs)]
         self.assertEqual(statuses, ["pass", "fail", "fail", "fail"])
 
+    def test_missing_runner_is_told_apart_from_a_cancelled_test(self):
+        job = {"name": "smoke darwin/arm64 macos-15", "conclusion": "cancelled", "html_url": "u"}
+        summaries = [scan.smoke_results(plan(), [job | {"runner_name": n}])[-1]["summary"] for n in ("", "mac-1")]
+        self.assertEqual(summaries, [f"{scan.NO_RUNNER}: u", "cancelled: u"])
+
     def test_record_fills_in_what_did_not_run(self):
         checks = [c for c in passing(plan()) if not c["id"].startswith("clamav")]
         record = scan.make_record(plan(), checks, {"linux/amd64": DIGEST}, {}, scan.utc_now())
