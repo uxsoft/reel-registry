@@ -28,7 +28,7 @@
       "items": { "enum": ["linux/amd64", "linux/arm64", "darwin/arm64"] }
     },
     "skipped_versions": {
-      "description": "Tags of releases between old_version and new_version. Nothing scanned them, so raising the constraint to new_version must exclude each one.",
+      "description": "Tags of releases between old_version and new_version, for information. Approving new_version doesn't approve them.",
       "type": "array",
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/tag" }

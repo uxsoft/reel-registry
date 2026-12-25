@@ -31,6 +31,9 @@ import urllib.request
 
 API = "https://api.github.com"
 LABEL = "version-bump"
+# On PRs this script closed. A closed PR without it was rejected by a maintainer.
+SUPERSEDED = "superseded"
+LEFT_OPEN = "<!-- reel-watch:left-open -->"
 # Marks commits made by this script. A branch whose head lacks it was changed by someone
 # else (approve.yml, a maintainer) and is left alone.
 COMMIT_TRAILER = "Reel-Watch: candidate"
@@ -39,11 +42,11 @@ TARGETS = ("linux/amd64", "linux/arm64", "darwin/arm64")
 RATE_LIMIT_RESERVE = 50
 MAX_WAIT_SECONDS = 60
 
-# The form policy/reel/allowlist.rego enforces.
-CONSTRAINT = re.compile(
-    r'^semver\("<= (\d+\.\d+\.\d+)"\)((?: && Version != "v?[0-9A-Za-z.+-]+")*)\Z'
-)
-YANKED = re.compile(r'Version != "([^"]+)"')
+# The forms policy/reel/allowlist.rego enforces: the approved upstream tags, one by one, and
+# the version_overrides entry that explains a yank.
+APPROVED = re.compile(r'^Version in \["[^"]+"(?:, "[^"]+")*\]\Z')
+YANKED = re.compile(r'^Version == "[^"]+"\Z')
+QUOTED = re.compile(r'"([^"]+)"')
 SEMVER = re.compile(
     r"^v?((0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
     r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
@@ -92,8 +95,8 @@ def parse_version(tag, prefix=""):
 class Recipe:
     package: str
     alias: str
-    approved: Version
-    yanked: set
+    approved: Version  # the newest one
+    yanked: set  # tags
     prefix: str
     prerelease: bool
     gap_platforms: list
@@ -138,16 +141,21 @@ def parse_recipe(pkg, sidecar, registry_repo):
     for key in ("version_filter", "version_source"):
         if pkg.get(key):
             raise WatchError(f"{key} is not supported by the watcher")
-    m = CONSTRAINT.match(pkg.get("version_constraint", ""))
-    if not m:
-        raise WatchError(f"version_constraint {pkg.get('version_constraint')!r} is not in the allow-list form")
+    prefix = pkg.get("version_prefix") or ""
+    constraint = pkg.get("version_constraint", "")
+    if not APPROVED.match(constraint):
+        raise WatchError(f"version_constraint {constraint!r} is not in the allow-list form")
+    approved = {tag: parse_version(tag, prefix) for tag in QUOTED.findall(constraint)}
+    if None in approved.values():
+        raise WatchError(f"version_constraint {constraint!r} lists a tag that isn't semver")
+    yanks = [o.get("version_constraint", "") for o in pkg.get("version_overrides") or []]
     aliases = pkg.get("aliases") or []
     return Recipe(
         package=f"{owner}/{repo}",
         alias=aliases[0]["name"] if aliases else repo,
-        approved=parse_version(m[1]),
-        yanked={v.removeprefix("v") for v in YANKED.findall(m[2])},
-        prefix=pkg.get("version_prefix") or "",
+        approved=max(approved.values(), key=lambda v: v.key),
+        yanked={QUOTED.findall(c)[0] for c in yanks if YANKED.match(c)},
+        prefix=prefix,
         prerelease=sidecar.get("watch", {}).get("prerelease", False) is True,
         gap_platforms=gap_platforms(pkg, registry_repo),
     )
@@ -161,18 +169,15 @@ def candidate_releases(recipe, releases):
         version = parse_version(release["tag_name"], recipe.prefix)
         if release["draft"] or version is None or version.key <= recipe.approved.key:
             continue
-        if release["tag_name"].removeprefix(recipe.prefix).removeprefix("v") in recipe.yanked:
+        if release["tag_name"] in recipe.yanked:
             continue
         found.append((version, release, release["prerelease"] or version.prerelease))
     return sorted(found, key=lambda f: f[0].key)
 
 
-def build_candidate(recipe, newer, commit_of):
-    """The candidate metadata for the newest eligible release, or None."""
-    eligible = [f for f in newer if recipe.prerelease or not f[2]]
-    if not eligible:
-        return None
-    version, release, prerelease = eligible[-1]
+def build_candidate(recipe, newer, chosen, commit):
+    """The candidate metadata for the chosen entry of newer."""
+    version, release, prerelease = chosen
     tag = release["tag_name"]
     return {
         "schema": 1,
@@ -181,13 +186,12 @@ def build_candidate(recipe, newer, commit_of):
         "old_version": recipe.approved.text,
         "new_version": version.text,
         "tag": tag,
-        "commit": commit_of(tag),
+        "commit": commit,
         "prerelease": prerelease,
         "release_url": f"https://github.com/{recipe.package}/releases/tag/{urllib.parse.quote(tag, safe='')}",
         "published_at": release["published_at"],
         "gap_platforms": recipe.gap_platforms,
-        # Raising the constraint to "<= new_version" would approve these too, although
-        # nothing scanned them. approve.yml has to exclude them.
+        # For information: approving new_version doesn't approve these.
         "skipped_versions": [r["tag_name"] for v, r, _ in newer if v.key < version.key],
         "assets": sorted(
             (
@@ -210,6 +214,10 @@ def render(candidate):
 
 
 # --- pull request text ----------------------------------------------------------------
+
+
+def label_names(pr):
+    return {label["name"] for label in pr.get("labels", [])}
 
 
 def code(text):
@@ -237,7 +245,7 @@ def body_of(c, path):
     ]
     lines = [
         f"Upstream released a version that the allow-list doesn't approve yet. This PR only adds `{path}`.",
-        "It changes no version constraint. Approval does that, once every check passes.",
+        "It changes no version constraint. Approval adds the tag to the allow-list, once every check passes.",
         "",
         "| | |",
         "|---|---|",
@@ -251,7 +259,7 @@ def body_of(c, path):
     ]
     if len(c["assets"]) > 100:
         lines += ["", f"…and {len(c['assets']) - 100} more, listed in the file."]
-    lines += ["", "Closing this PR rejects the version: the watcher won't open it again.", "", marker_of(render(c))]
+    lines += ["", "Closing this PR rejects the version. The watcher won't propose it again and falls back to the next older one.", "", marker_of(render(c))]
     return "\n".join(lines)
 
 
@@ -428,43 +436,62 @@ class Watcher:
         )
         return {f["name"] for f in files or []}
 
-    def find_pr(self, branch):
-        """The PR for a branch in any state, preferring an open one."""
+    def prs_for(self, branch):
+        """Every PR for a branch, in any state."""
         head = urllib.parse.quote(f"{self.owner}:{branch}", safe="")
         prs = self.gh.pages(f"/repos/{self.repo}/pulls?state=all&head={head}")
-        prs = [p for p in prs if p["head"]["ref"] == branch]
-        return next((p for p in prs if p["state"] == "open"), prs[0] if prs else None)
+        return [p for p in prs if p["head"]["ref"] == branch]
+
+    def choose(self, recipe, newer):
+        """The newest release nobody has decided on yet, as (entry of newer, its open PR,
+        notes about the rejected ones). A PR this script closed doesn't count as a decision."""
+        notes = []
+        for entry in reversed(newer):
+            if entry[2] and not recipe.prerelease:
+                continue
+            prs = self.prs_for(f"watch/{recipe.package}/{entry[0].text}")
+            open_pr = next((p for p in prs if p["state"] == "open"), None)
+            decided = next((p for p in prs if SUPERSEDED not in label_names(p)), None)
+            if open_pr or not decided:
+                return entry, open_pr, notes
+            state = "merged" if decided.get("merged_at") else "closed"
+            notes.append(f"{entry[0].text} skipped, #{decided['number']} is {state}")
+        return None, None, notes
 
     def check(self, recipe):
         """Handles one recipe and returns a line for the summary."""
         releases = self.gh.get(f"/repos/{recipe.package}/releases?per_page=100", conditional=True)
-        candidate = build_candidate(
-            recipe, candidate_releases(recipe, releases), lambda tag: resolve_commit(self.gh, recipe.package, tag)
-        )
-        if candidate is None:
-            return f"up to date at {recipe.approved.text}"
+        newer = candidate_releases(recipe, releases)
+        chosen, pr, notes = self.choose(recipe, newer)
+        suffix = "".join(f" ({note})" for note in notes)
+        if chosen is None:
+            if not self.dry_run:
+                self.close_others(recipe, None, None)
+            return f"up to date at {recipe.approved.text}{suffix}"
+        commit = resolve_commit(self.gh, recipe.package, chosen[1]["tag_name"])
+        candidate = build_candidate(recipe, newer, chosen, commit)
 
         path = f"candidates/{recipe.package}/{candidate['new_version']}.json"
         branch = f"watch/{recipe.package}/{candidate['new_version']}"
         title = title_of(candidate)
-        pr = self.find_pr(branch)
-        if pr and pr["state"] != "open":
-            state = "merged" if pr.get("merged_at") else "closed"
-            return f"{title}: #{pr['number']} is {state}, skipped"
         if self.dry_run:
             action = f"#{pr['number']} is open" if pr else "would open a PR"
-            return f"{title}: {action} (dry run)"
+            return f"{title}: {action} (dry run){suffix}"
 
         needed = ["lint.yml", "scan.yml"] + (["build.yml"] if candidate["gap_platforms"] else [])
         head, old, status = self.sync_branch(branch, path, candidate, needed)
         if status == "foreign" and pr is None:
             raise WatchError(f"branch {branch} exists with commits the watcher didn't make, and has no PR")
         pr, outcome = self.sync_pr(pr, branch, path, candidate, old, status)
-        self.supersede(recipe, candidate, pr["number"])
+        self.close_others(recipe, chosen[0], pr["number"])
         # Commits by others (approve.yml, a maintainer) run their own checks.
         if status != "foreign":
             self.dispatch(branch, path, head, needed)
-        return f"{title}: {outcome} #{pr['number']}"
+        return f"{title}: {outcome} #{pr['number']}{suffix}"
+
+    def is_ours(self, commit):
+        message = self.gh.get(f"/repos/{self.repo}/git/commits/{commit}")["message"]
+        return COMMIT_TRAILER in message
 
     def sync_branch(self, branch, path, candidate, needed):
         """Makes the branch hold the candidate file. Returns (head SHA, previous
@@ -476,7 +503,7 @@ class Watcher:
         old = None
         if ref:
             head = ref["object"]["sha"]
-            if COMMIT_TRAILER not in self.gh.get(f"{git}/commits/{head}")["message"]:
+            if not self.is_ours(head):
                 self.log(f"{branch}: has other commits, not touching it")
                 return head, None, "foreign"
             file = self.gh.get(f"/repos/{self.repo}/contents/{urllib.parse.quote(path)}?ref={head}", ok_missing=True)
@@ -521,8 +548,11 @@ class Watcher:
             outcome = "updated"
         elif status == "updated":
             outcome = "updated"
-        if LABEL not in {label["name"] for label in pr.get("labels", [])}:
+        if LABEL not in label_names(pr):
             self.gh.request("POST", f"{issues}/{pr['number']}/labels", {"labels": [LABEL]})
+        if SUPERSEDED in label_names(pr):
+            # Someone reopened it, so closing it from now on is a decision again.
+            self.gh.request("DELETE", f"{issues}/{pr['number']}/labels/{SUPERSEDED}")
         if old and old.get("commit") != candidate["commit"]:
             note = (
                 f"⚠️ Upstream moved the tag {code(candidate['tag'])}: it was {code(old.get('commit'))} and is now "
@@ -531,25 +561,40 @@ class Watcher:
             self.gh.request("POST", f"{issues}/{pr['number']}/comments", {"body": note})
         return pr, outcome
 
-    def supersede(self, recipe, candidate, number):
-        """Closes this app's PRs for older versions."""
+    def close_others(self, recipe, version, number):
+        """Closes this app's other PRs: older ones, and ones that can't be approved any more.
+        number is the PR for the chosen version, both are None when there is nothing to
+        propose. PRs with commits by others stay open and only get a comment."""
         prefix = f"watch/{recipe.package}/"
-        new = parse_version(candidate["new_version"])
         for pr in self.open_prs:
             ref, head_repo = pr["head"]["ref"], pr["head"]["repo"]
             if pr["number"] == number or not ref.startswith(prefix):
                 continue
             if not head_repo or head_repo["full_name"].lower() != self.repo.lower():
                 continue  # a fork may use any branch name
-            version = parse_version(ref[len(prefix):])
-            if version is None or version.key >= new.key:
+            other = parse_version(ref[len(prefix):])
+            if other is None:
                 continue
-            self.gh.request(
-                "POST", f"/repos/{self.repo}/issues/{pr['number']}/comments", {"body": f"Superseded by #{number}."}
-            )
+            if version and other.key < version.key:
+                reason = f"Superseded by #{number}."
+            else:
+                reason = "This version isn't proposed any more: upstream withdrew it, or the recipe already covers it."
+                if number:
+                    reason += f" #{number} takes its place."
+            issue = f"/repos/{self.repo}/issues/{pr['number']}"
+            if not self.is_ours(pr["head"]["sha"]):
+                comments = self.gh.pages(f"{issue}/comments?sort=created")
+                if not any(LEFT_OPEN in (c["body"] or "") for c in comments):
+                    note = f"{reason} This branch has commits that the watcher didn't make, so the PR stays open."
+                    self.gh.request("POST", f"{issue}/comments", {"body": f"{note}\n\n{LEFT_OPEN}"})
+                self.log(f"#{pr['number']} has other commits, left open")
+                continue
+            # The label comes first: without it, a closed PR counts as rejected.
+            self.gh.request("POST", f"{issue}/labels", {"labels": [SUPERSEDED]})
+            self.gh.request("POST", f"{issue}/comments", {"body": reason})
             self.gh.request("PATCH", f"/repos/{self.repo}/pulls/{pr['number']}", {"state": "closed"})
             self.gh.request("DELETE", f"/repos/{self.repo}/git/refs/{urllib.parse.quote(f'heads/{ref}')}")
-            self.log(f"#{pr['number']} superseded by #{number}")
+            self.log(f"#{pr['number']} closed: {reason}")
 
     def dispatch(self, branch, path, head, needed):
         """Starts each workflow on the PR branch, unless it was already started for this

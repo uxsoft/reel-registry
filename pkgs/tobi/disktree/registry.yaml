@@ -30,7 +30,7 @@ packages:
           - name: disktree
             src: disktree.app/Contents/MacOS/disktree
     # reel allow-list (DESIGN.md §5.1). Only the CI bot edits the constraints below.
-    version_constraint: semver("<= 0.11.0")
+    version_constraint: Version in ["v0.11.0"]
     version_overrides:
       # No no_asset here: mise checks no_asset first and would print "no asset released"
       # instead of this message. error_message alone makes the install fail.

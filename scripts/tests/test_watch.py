@@ -38,6 +38,14 @@ GAP = """    overrides:
 """
 
 
+APPROVED_WITH_YANK = """Version in ["v0.9.0", "v1.0.0"]
+    version_overrides:
+      - version_constraint: Version == "v1.4.0"
+        error_message: yanked
+      - version_constraint: "true"
+        error_message: not scanned"""
+
+
 def sha(n):
     return f"{n:040x}"
 
@@ -155,6 +163,8 @@ class FakeGitHub(watch.GitHub):
             return 200, {"content": base64.encodebytes(tree[m[1]].encode()).decode()}
         if path == "/pulls" and method == "GET":
             prs = [p for p in self.prs if query["state"] in ("all", p["state"])]
+            for p in prs:
+                p["head"]["sha"] = self.refs.get(p["head"]["ref"], p["head"]["sha"])
             if "head" in query:
                 prs = [p for p in prs if f"{p['head']['repo']['full_name'].split('/')[0]}:{p['head']['ref']}" == query["head"]]
             return 200, prs
@@ -166,6 +176,12 @@ class FakeGitHub(watch.GitHub):
         if m := re.fullmatch(r"/issues/(\d+)/labels", path):
             self.prs[int(m[1]) - 1]["labels"] += [{"name": n} for n in body["labels"]]
             return 200, []
+        if m := re.fullmatch(r"/issues/(\d+)/labels/(\w+)", path):
+            pr = self.prs[int(m[1]) - 1]
+            pr["labels"] = [label for label in pr["labels"] if label["name"] != m[2]]
+            return 200, []
+        if (m := re.fullmatch(r"/issues/(\d+)/comments", path)) and method == "GET":
+            return 200, [{"body": b} for n, b in self.comments if n == int(m[1])]
         if m := re.fullmatch(r"/issues/(\d+)/comments", path):
             self.comments.append((int(m[1]), body["body"]))
             return 201, {}
@@ -186,7 +202,7 @@ class FakeGitHub(watch.GitHub):
             "title": title,
             "body": body,
             "labels": [],
-            "head": {"ref": branch, "repo": {"full_name": repo}},
+            "head": {"ref": branch, "sha": self.refs.get(branch, sha(1)), "repo": {"full_name": repo}},
         }
         self.prs.append(pr)
         return copy.deepcopy(pr)
@@ -202,7 +218,7 @@ class WatchTest(unittest.TestCase):
         self.recipe("app")
         self.gh.add("up/app", release("v1.1.0"), release("v1.0.0"))
 
-    def recipe(self, repo, constraint="semver(\"<= 1.0.0\")", extra="", sidecar=None):
+    def recipe(self, repo, constraint='Version in ["v1.0.0"]', extra="", sidecar=None):
         folder = self.root / "pkgs/up" / repo
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "registry.yaml").write_text(
@@ -239,7 +255,7 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(self.open(), ["app 1.0.0 → 1.2.0"])
 
     def test_yanked_draft_and_prerelease_are_ignored(self):
-        self.recipe("app", 'semver("<= 1.0.0") && Version != "v1.4.0"')
+        self.recipe("app", APPROVED_WITH_YANK)
         self.gh.add(
             "up/app",
             release("v1.5.0", draft=True),
@@ -257,6 +273,17 @@ class WatchTest(unittest.TestCase):
         self.run_watch()
         self.assertEqual(self.open(), ["app 1.0.0 → 1.2.0-rc.1"])
         self.assertTrue(self.candidate("1.2.0-rc.1")["prerelease"])
+
+    def test_approved_prerelease(self):
+        self.recipe("app", 'Version in ["v1.0.0", "v1.1.0-rc.1"]')
+        self.run_watch()
+        self.assertEqual(self.open(), ["app 1.1.0-rc.1 → 1.1.0"])
+
+    def test_old_constraint_form_is_refused(self):
+        for constraint in ('semver("<= 1.0.0")', 'Version in ["v1.0.0"] || true', 'Version in ["latest"]', "Version in []"):
+            self.recipe("app", constraint)
+            self.assertTrue(self.run_watch()[1], constraint)
+        self.assertEqual(self.gh.writes, [])
 
     def test_skipped_versions(self):
         self.gh.add("up/app", *(release(t) for t in ("v1.3.0", "v1.2.0", "v1.2.0-rc.1", "v1.0.0", "v0.9.0")))
@@ -381,7 +408,62 @@ class WatchTest(unittest.TestCase):
         self.run_watch()
         self.assertEqual([p["state"] for p in self.gh.prs], ["closed", "open", "open", "open", "open"])
         self.assertEqual(self.gh.comments, [(1, "Superseded by #5.")])
+        self.assertIn({"name": "superseded"}, self.gh.prs[0]["labels"])
         self.assertNotIn("watch/up/app/1.1.0", self.gh.refs)
+
+    def test_rejected_version_falls_back_to_the_superseded_one(self):
+        self.run_watch()
+        self.gh.add("up/app", release("v1.2.0"), release("v1.1.0"))
+        self.run_watch()
+        self.assertEqual(self.open(), ["app 1.0.0 → 1.2.0"])
+        self.gh.prs[1]["state"] = "closed"  # by a maintainer
+        self.assertIn("1.2.0 skipped, #2 is closed", self.run_watch()[0][0][1])
+        self.assertEqual(self.open(), ["app 1.0.0 → 1.1.0"])
+        self.assertEqual(len(self.gh.prs), 3)
+        self.gh.writes.clear()
+        self.run_watch()
+        self.assertEqual(self.gh.writes, [])
+        self.gh.prs[2]["state"] = "closed"
+        self.assertIn("up to date", self.run_watch()[0][0][1])
+        self.assertEqual(self.open(), [])
+
+    def test_withdrawn_release_falls_back(self):
+        self.run_watch()
+        self.gh.add("up/app", release("v1.2.0"), release("v1.1.0"))
+        self.run_watch()
+        self.gh.add("up/app", release("v1.1.0"))
+        self.run_watch()
+        self.assertEqual(self.open(), ["app 1.0.0 → 1.1.0"])
+        self.assertIn("isn't proposed any more", self.gh.comments[-1][1])
+        # Published again: offered again, because nobody rejected it.
+        self.gh.add("up/app", release("v1.2.0"), release("v1.1.0"))
+        self.run_watch()
+        self.assertEqual(self.open(), ["app 1.0.0 → 1.2.0"])
+
+    def test_only_release_withdrawn_closes_its_pr(self):
+        self.run_watch()
+        self.gh.add("up/app", release("v1.0.0"))
+        self.run_watch()
+        self.assertEqual(self.open(), [])
+
+    def test_superseded_pr_with_other_commits_stays_open(self):
+        self.run_watch()
+        self.gh.commits["fix"] = {"message": "fix the recipe", "tree": {"sha": "t1"}}
+        self.gh.refs["watch/up/app/1.1.0"] = "fix"
+        self.gh.add("up/app", release("v1.2.0"), release("v1.1.0"))
+        self.run_watch()
+        self.assertEqual(len(self.open()), 2)
+        self.assertEqual(self.gh.refs["watch/up/app/1.1.0"], "fix")
+        self.assertEqual(len(self.gh.comments), 1)
+        self.gh.writes.clear()
+        self.run_watch()
+        self.assertEqual(self.gh.writes, [])
+
+    def test_reopened_pr_can_be_rejected_again(self):
+        self.run_watch()
+        self.gh.prs[0]["labels"].append({"name": "superseded"})
+        self.run_watch()
+        self.assertEqual(self.gh.prs[0]["labels"], [{"name": "version-bump"}])
 
     # Dispatch
 
@@ -420,7 +502,7 @@ class WatchTest(unittest.TestCase):
         again.add("up/app", release("v1.0.0"))
         self.gh = again
         self.assertEqual(self.run_watch()[0][0][1], "up to date at 1.0.0")
-        self.assertEqual(again.stats, {"requests": 1, "not_modified": 1})
+        self.assertEqual(again.stats, {"requests": 2, "not_modified": 1})  # the other is our own open PRs
         self.assertFalse(again.cache_changed)
         self.assertFalse(again.etag_mismatch)
 

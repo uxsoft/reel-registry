@@ -8,7 +8,7 @@ reel_pkg(owner, repo, aliases) := {
 		"repo_owner": owner,
 		"repo_name": repo,
 		"aliases": aliases,
-		"version_constraint": "semver(\"<= 1.0.0\")",
+		"version_constraint": "Version in [\"v1.0.0\"]",
 		"version_overrides": [{"version_constraint": "true", "error_message": "This version has not been scanned by reel-registry yet."}],
 	}]},
 }

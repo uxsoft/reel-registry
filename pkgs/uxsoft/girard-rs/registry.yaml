@@ -45,7 +45,7 @@ packages:
           url: https://github.com/uxsoft/reel-registry/releases/download/girard-rs-v{{trimV .Version}}/SHA256SUMS
           algorithm: sha256
     # reel allow-list (DESIGN.md §5.1). Only the CI bot edits the constraints below.
-    version_constraint: semver("<= 0.1.66")
+    version_constraint: Version in ["v0.1.66"]
     version_overrides:
       # No no_asset here: mise checks no_asset first and would print "no asset released"
       # instead of this message. error_message alone makes the install fail.
