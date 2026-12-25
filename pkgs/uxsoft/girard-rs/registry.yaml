@@ -7,8 +7,8 @@ packages:
       - name: girard # mise use -g aqua:girard
     description: Desktop agent orchestrator for coding agents
     supported_envs:
+      # No linux/arm64: reel only targets linux-x64 and macos-arm64.
       - linux/amd64
-      - linux/arm64
       - darwin/arm64
     asset: girard-{{trimV .Version}}-{{.OS}}-{{.Arch}}.tar.gz
     format: tar.gz
@@ -27,23 +27,6 @@ packages:
         files:
           - name: girard
             src: girard-{{trimV .Version}}-macos-arm64/Girard.app/Contents/MacOS/girard
-      - goos: linux
-        goarch: arm64
-        # Upstream has no linux-arm64 build, so this uses the reel-registry gap build
-        # (ticket 4). It is named with aarch64 to match reel.toml's {arch}. Until that
-        # release exists, installs on linux-arm64 fail with a 404.
-        type: http
-        url: https://github.com/uxsoft/reel-registry/releases/download/girard-rs-v{{trimV .Version}}/girard-{{trimV .Version}}-linux-aarch64.tar.gz
-        replacements:
-          amd64: x86_64
-          arm64: aarch64
-        files:
-          - name: girard
-            src: girard-{{trimV .Version}}-linux-aarch64/bin/girard
-        checksum:
-          type: http
-          url: https://github.com/uxsoft/reel-registry/releases/download/girard-rs-v{{trimV .Version}}/SHA256SUMS
-          algorithm: sha256
     # reel allow-list (DESIGN.md §5.1). Only the CI bot edits the constraints below.
     version_constraint: Version in ["v0.1.66"]
     version_overrides:

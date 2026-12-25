@@ -1,0 +1,54 @@
+# girard-rs's recipe as it was with a linux-arm64 gap build. The tests use it, because no
+# recipe mixes upstream files and gap builds on Linux any more.
+packages:
+  - type: github_release
+    repo_owner: uxsoft
+    repo_name: girard-rs
+    aliases:
+      - name: girard # mise use -g aqua:girard
+    description: Desktop agent orchestrator for coding agents
+    supported_envs:
+      - linux/amd64
+      - linux/arm64
+      - darwin/arm64
+    asset: girard-{{trimV .Version}}-{{.OS}}-{{.Arch}}.tar.gz
+    format: tar.gz
+    replacements:
+      amd64: x86_64
+      darwin: macos
+    files:
+      - name: girard
+        src: girard-{{trimV .Version}}-{{.OS}}-{{.Arch}}/bin/girard
+    checksum:
+      type: github_release
+      asset: SHA256SUMS
+      algorithm: sha256
+    overrides:
+      - goos: darwin
+        files:
+          - name: girard
+            src: girard-{{trimV .Version}}-macos-arm64/Girard.app/Contents/MacOS/girard
+      - goos: linux
+        goarch: arm64
+        # Upstream has no linux-arm64 build, so this uses the reel-registry gap build
+        # (ticket 4). It is named with aarch64 to match reel.toml's {arch}. Until that
+        # release exists, installs on linux-arm64 fail with a 404.
+        type: http
+        url: https://github.com/uxsoft/reel-registry/releases/download/girard-rs-v{{trimV .Version}}/girard-{{trimV .Version}}-linux-aarch64.tar.gz
+        replacements:
+          amd64: x86_64
+          arm64: aarch64
+        files:
+          - name: girard
+            src: girard-{{trimV .Version}}-linux-aarch64/bin/girard
+        checksum:
+          type: http
+          url: https://github.com/uxsoft/reel-registry/releases/download/girard-rs-v{{trimV .Version}}/SHA256SUMS
+          algorithm: sha256
+    # reel allow-list (DESIGN.md §5.1). Only the CI bot edits the constraints below.
+    version_constraint: Version in ["v0.1.66"]
+    version_overrides:
+      # No no_asset here: mise checks no_asset first and would print "no asset released"
+      # instead of this message. error_message alone makes the install fail.
+      - version_constraint: "true"
+        error_message: "This version has not been scanned by reel-registry yet. Pin the newest approved version or retry later."

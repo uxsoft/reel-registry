@@ -17,11 +17,12 @@ import scan  # noqa: E402
 
 COMMIT, OLD_COMMIT = "a" * 40, "b" * 40
 DIGEST = "1" * 64
+GAP_RECIPE = ROOT / "scripts/tests/fixtures/girard-gap.yaml"
 GAP_NAME = "girard-0.1.67-linux-aarch64.tar.gz"
 
 
 def girard():
-    return allowlist.package_of(allowlist.parse((ROOT / "pkgs/uxsoft/girard-rs/registry.yaml").read_text()))
+    return allowlist.package_of(allowlist.parse(GAP_RECIPE.read_text()))
 
 
 def candidate(**changes):
@@ -86,7 +87,7 @@ class Verdict(unittest.TestCase):
 
 
 class Plan(unittest.TestCase):
-    def test_real_recipes_resolve_to_their_assets(self):
+    def test_a_recipe_resolves_to_its_assets(self):
         archives = {a["platform"]: a for a in plan()["archives"]}
         self.assertEqual(archives["linux/amd64"]["name"], "girard-0.1.67-linux-x86_64.tar.gz")
         self.assertEqual(archives["darwin/arm64"]["files"], ["girard-0.1.67-macos-arm64/Girard.app/Contents/MacOS/girard"])
@@ -120,7 +121,9 @@ class Plan(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
-            (root / "pkgs").symlink_to(ROOT / "pkgs")
+            for package, recipe in {"uxsoft/girard-rs": GAP_RECIPE, "tobi/disktree": ROOT / "pkgs/tobi/disktree/registry.yaml"}.items():
+                (root / "pkgs" / package).mkdir(parents=True)
+                (root / "pkgs" / package / "registry.yaml").write_text(recipe.read_text())
             file = root / good
             file.parent.mkdir(parents=True)
             file.write_text(json.dumps(candidate()))

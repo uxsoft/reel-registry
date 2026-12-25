@@ -95,7 +95,7 @@ def fixed_versions(text, tag):
 
 
 class Repo(unittest.TestCase):
-    """A remote that holds the real registry with fixed versions, and a clone of it."""
+    """A remote that holds the real registry with fixed versions and a gap build, and a clone of it."""
 
     VERSIONS = {RECIPE: "v0.1.66", "pkgs/tobi/disktree/registry.yaml": "v0.11.0"}
 
@@ -113,6 +113,7 @@ class Repo(unittest.TestCase):
         for name in files:
             (seed / name).parent.mkdir(parents=True, exist_ok=True)
             (seed / name).write_bytes((ROOT / name).read_bytes())
+        (seed / RECIPE).write_text((ROOT / "scripts/tests/fixtures/girard-gap.yaml").read_text())
         for name, tag in self.VERSIONS.items():
             (seed / name).write_text(fixed_versions((seed / name).read_text(), tag))
         scan.run("argd", "generate-registry", cwd=seed)

@@ -1,0 +1,146 @@
+# Builds the platforms upstream doesn't ship and publishes them as <repo>-v<version>
+# (DESIGN.md §6). watch.yml starts it on version-bump PRs with `candidate`. By hand, for a
+# version without a candidate file: gh workflow run build.yml -f release=<owner>/<repo>@<tag>
+#
+# The build jobs run upstream's code, so they get no secrets and can only read. The publish
+# job can write, and runs none of it. scan.yml only trusts attestations made by this file.
+name: build
+run-name: build ${{ inputs.candidate || inputs.release }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Path of the candidates/<owner>/<repo>/<version>.json to build
+        type: string
+        default: ""
+      release:
+        description: "By hand, instead of candidate: <owner>/<repo>@<tag>"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}-${{ inputs.release }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      build: ${{ steps.plan.outputs.build }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.7
+        env:
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - name: Validate the candidate
+        if: inputs.candidate != ''
+        run: pipx run check-jsonschema==0.40.0 --schemafile schema/candidate.schema.json -- "$CANDIDATE"
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+      - name: Decide what to build
+        id: plan
+        run: ./scripts/build.py plan
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+          RELEASE: ${{ inputs.release }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+
+  build:
+    name: build ${{ matrix.platform }}
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 80 # scan.yml waits 90 minutes
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: registry
+      - name: Check out upstream at the recorded commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ fromJSON(needs.plan.outputs.plan).package }}
+          ref: ${{ fromJSON(needs.plan.outputs.plan).commit }}
+          persist-credentials: false
+          path: upstream
+      - name: Build
+        working-directory: upstream
+        run: |
+          [ "$(git rev-parse HEAD)" = "$COMMIT" ]
+          "../registry/$SCRIPT"
+        env:
+          COMMIT: ${{ fromJSON(needs.plan.outputs.plan).commit }}
+          SCRIPT: ${{ fromJSON(needs.plan.outputs.plan).script }}
+          VERSION: ${{ fromJSON(needs.plan.outputs.plan).version }}
+          TARGET: ${{ matrix.platform }}
+          OUT_DIR: ${{ runner.temp }}/out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/out/${{ matrix.name }}
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true # when the job is run again
+
+  publish:
+    name: attest and publish
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Two builds of one version must not change its release at the same time.
+    concurrency:
+      group: publish-${{ fromJSON(needs.plan.outputs.plan).gap_tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: write # the release
+      id-token: write # sign the attestation
+      attestations: write # store it
+    env:
+      PLAN: ${{ needs.plan.outputs.plan }}
+      ARCHIVES: ${{ github.workspace }}/archives
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.7
+        env:
+          AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: archive-*
+          path: archives
+          merge-multiple: true
+      - name: Write SHA256SUMS and build.json
+        run: |
+          ./scripts/build.py describe "$ARCHIVES"
+          pipx run check-jsonschema==0.40.0 --schemafile schema/build.schema.json "$ARCHIVES/build.json"
+          cat "$ARCHIVES/build.json"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: archives/SHA256SUMS
+      - name: Publish the release
+        run: ./scripts/build.py publish "$ARCHIVES"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          AQUA_GITHUB_TOKEN: ${{ github.token }}

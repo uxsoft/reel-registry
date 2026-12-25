@@ -1,0 +1,50 @@
+Run without a tray icon on Linux.
+
+The tray icon needs libappindicator, and the app panics at startup when that isn't
+installed. It also needs GTK's main loop, which the app doesn't run. Without a tray icon,
+a hidden window can't come back, so closing it quits the app, and "Keep downloading in the
+tray" minimizes it.
+
+diff --git a/apps/desktop/src/app.rs b/apps/desktop/src/app.rs
+index d6352b1..2cfd591 100644
+--- a/apps/desktop/src/app.rs
++++ b/apps/desktop/src/app.rs
+@@ -1113,4 +1113,7 @@ impl SteamApp {
+             self.exiting = true;
+             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
++        } else if tray && cfg!(target_os = "linux") {
++            self.confirm_exit = false;
++            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+         } else if tray {
+             self.confirm_exit = false;
+@@ -1463,5 +1466,5 @@ impl eframe::App for SteamApp {
+         // Closing the window hides it in the tray (like Steam) unless "Exit" was chosen.
+         let signed_in_now = self.state.phase == Phase::LoggedIn;
+-        if ctx.input(|i| i.viewport().close_requested()) && self.prefs.close_to_tray && signed_in_now && !self.exiting {
++        if ctx.input(|i| i.viewport().close_requested()) && self.prefs.close_to_tray && !cfg!(target_os = "linux") && signed_in_now && !self.exiting {
+             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+diff --git a/apps/desktop/src/tray.rs b/apps/desktop/src/tray.rs
+index 3a34853..53bb20b 100644
+--- a/apps/desktop/src/tray.rs
++++ b/apps/desktop/src/tray.rs
+@@ -75,10 +75,13 @@ impl Tray {
+     pub fn new(ctx: &egui::Context, logo: ui::brand::Logo) -> Self {
+         let (tx, rx) = mpsc::channel();
+-        let icon = TrayIconBuilder::new()
+-            .with_tooltip("SteamInRust")
+-            .with_icon(tray_picture(logo).expect("valid icon"))
+-            .build()
+-            .map_err(|e| tracing::warn!("tray icon unavailable: {e}"))
+-            .ok();
++        // libappindicator panics when it isn't installed, and needs GTK's main loop.
++        let builder = (!cfg!(target_os = "linux")).then(TrayIconBuilder::new);
++        let icon = builder.and_then(|b| {
++            b.with_tooltip("SteamInRust")
++                .with_icon(tray_picture(logo).expect("valid icon"))
++                .build()
++                .map_err(|e| tracing::warn!("tray icon unavailable: {e}"))
++                .ok()
++        });
+         let (events_tx, repaint) = (tx.clone(), ctx.clone());
+         TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {

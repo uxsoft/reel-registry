@@ -56,14 +56,14 @@ installs the app twice.
 
 ## Apps
 
-| Name | Upstream | linux-x64 | linux-arm64 | macos-arm64 |
-|---|---|---|---|---|
-| `disktree` | [tobi/disktree](https://github.com/tobi/disktree) | ✓ | ✓ | ✓ |
-| `girard` | [uxsoft/girard-rs](https://github.com/uxsoft/girard-rs) | ✓ | registry build (coming) | ✓ |
-| `steam-in-rust` | [madonchik123/SteamInRust](https://github.com/madonchik123/SteamInRust) | registry build (coming) | registry build (coming) | ✓ |
+| Name | Upstream | linux-x64 | macos-arm64 |
+|---|---|---|---|
+| `disktree` | [tobi/disktree](https://github.com/tobi/disktree) | ✓ | ✓ |
+| `girard` | [uxsoft/girard-rs](https://github.com/uxsoft/girard-rs) | ✓ | ✓ |
+| `steam-in-rust` | [madonchik123/SteamInRust](https://github.com/madonchik123/SteamInRust) | registry build | ✓ |
 
-"Registry build" means upstream doesn't ship that platform, so this registry builds it from upstream's source. Until
-those builds are published, installing on those platforms fails with a download error.
+"Registry build" means upstream doesn't ship that platform, so this registry builds it from upstream's source: see
+[Registry builds](#registry-builds). It isn't an official upstream build. linux-arm64 isn't supported.
 
 ## Allow-list
 
@@ -91,6 +91,8 @@ pkgs/<owner>/<repo>/files/             # desktop files the registry supplies whe
 candidates/<owner>/<repo>/<version>.json  # a version being checked, written by the watcher (schema/candidate.schema.json)
 scans/<owner>/<repo>/<version>.json    # scan record of an approved version (schema/scan.schema.json)
 scripts/watch.py                       # the release watcher, run hourly by .github/workflows/watch.yml
+builds/<owner>/<repo>/build.sh          # builds the platforms upstream doesn't ship
+scripts/build.py                       # plans and publishes those builds (build.yml)
 scripts/scan.py, smoke.sh              # the checks in .github/workflows/scan.yml
 scripts/approve.py                     # merges or blocks a scanned PR (approve.yml)
 scripts/yank.py                        # withdraws a version (yank.yml)
@@ -119,7 +121,7 @@ Lint checks:
 - the alias and allow-list rules
 - the `reel.toml` schema
 - `desktop-file-validate`
-- the workflows, with actionlint
+- the workflows, with actionlint, and the scripts in `builds/`, with shellcheck
 - the unit tests in `scripts/tests`, and the schemas of `candidates/` and `scans/`
 
 A maintainer reviews and merges new recipes. After that, the app is watched automatically: see
@@ -219,6 +221,40 @@ gh workflow run scan.yml --ref <PR branch> -f candidate=candidates/<owner>/<repo
 
 `scan.yml` needs the repository secret `VIRUSTOTAL_API_KEY` (a free account is enough). Without it every version is
 blocked. Files that VirusTotal doesn't know are uploaded to it, which makes them available to its customers.
+
+## Registry builds
+
+`build.yml` builds the platforms upstream doesn't ship and publishes them as a release of this repo, named
+`<repo>-v<version>`. The watcher starts it on a version-bump PR when the recipe takes a platform from our releases (a
+`type: http` override with a URL under `https://github.com/uxsoft/reel-registry/releases/download/`).
+
+- It builds the commit that the candidate file names, on a GitHub runner, with upstream's `Cargo.lock` and Rust toolchain.
+- Every archive gets a build provenance attestation. To check one:
+  ```sh
+  gh attestation verify <file> --repo uxsoft/reel-registry \
+    --signer-workflow uxsoft/reel-registry/.github/workflows/build.yml
+  ```
+  The aqua CLI does this by itself. mise doesn't support attestations from another repo than the app's yet, so it checks
+  only the checksum.
+- `build.json` in the release names the commit and the sha256 of every archive. The scan waits for it.
+- Building the same commit again changes nothing. If upstream moved the tag, the files are replaced, unless the version is
+  already approved: then the build fails and the release stays as it is.
+
+To build a version that has no candidate file:
+
+```sh
+gh workflow run build.yml -f release=madonchik123/SteamInRust@v0.24.1
+```
+
+**To add a build,** write `builds/<owner>/<repo>/build.sh`. It runs in the upstream checkout and gets `VERSION`, `TARGET` and
+`OUT_DIR`. The archive's name must match the recipe's URL, and its layout the recipe's `files` and `reel.toml`.
+`builds/lib.sh` has helpers. If upstream's source needs a fix, add it to `patches/` next to the script, as small as possible
+and with the reason at the top. A patch that no longer applies fails the build.
+
+**SteamInRust on Linux** isn't supported by upstream yet. Two patches make it compile and start: they turn on its X11 and
+Wayland support, and leave out the tray icon, so closing the window quits the app. Videos and voice chat don't work there,
+because upstream has no Linux code for them. The app announces new versions itself, but doesn't install
+them on Linux, so updates still come through mise.
 
 ## Withdrawing a version
 
