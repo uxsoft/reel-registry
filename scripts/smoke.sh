@@ -87,6 +87,19 @@ check_linux() {
   echo "$count program files fit this system"
 }
 
+# When a recipe renames the program, mise puts a link with the new name next to it, inside the
+# .app. The bundle's signature doesn't allow added files, so check a copy without that link.
+check_signature() {
+  local signed="$1"
+  if [[ "$1" == *.app/Contents/MacOS/* ]]; then
+    signed="$work/signed.app"
+    rm -rf "$signed"
+    cp -R "${1%/Contents/MacOS/*}" "$signed"
+    if [ -L "$1" ]; then rm "$signed/Contents/MacOS/$(basename "$1")"; fi
+  fi
+  codesign --verify "$signed" || fail "macOS refuses the program's signature"
+}
+
 start() {
   cd "$work/project"
   export MISE_AQUA_REGISTRIES="file://$REGISTRY_DIR"
@@ -98,7 +111,7 @@ start() {
     check_linux "$dir"
   else
     lipo -archs "$program" | grep -qw arm64 || fail "the program has no arm64 code"
-    codesign --verify "$program" || fail "macOS refuses the program's signature"
+    check_signature "$program"
   fi
   if [ -z "${VERSION_ARGS:-}" ]; then
     echo "reel.toml has no [scan] version_args, so the program isn't started"
