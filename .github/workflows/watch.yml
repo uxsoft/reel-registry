@@ -40,12 +40,12 @@ jobs:
           aqua_version: v2.66.7
         env:
           AQUA_GITHUB_TOKEN: ${{ github.token }}
-      # ETags of upstream responses. Unchanged ones answer 304, which is free.
+      # Upstream responses from earlier runs. Unchanged ones answer 304, which is free.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/watch.json
-          key: watch-etags-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: watch-etags-
+          key: watch-responses-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: watch-responses-
       - name: Check upstream releases
         id: watch
         run: ./scripts/watch.py
@@ -58,4 +58,4 @@ jobs:
         if: always() && steps.watch.outputs.cache_changed == 'true'
         with:
           path: .cache/watch.json
-          key: watch-etags-${{ github.run_id }}-${{ github.run_attempt }}
+          key: watch-responses-${{ github.run_id }}-${{ github.run_attempt }}

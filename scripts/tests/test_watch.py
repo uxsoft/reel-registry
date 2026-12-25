@@ -5,6 +5,7 @@ Run: python3 -m unittest discover -s scripts/tests
 
 import base64
 import copy
+import hashlib
 import json
 import pathlib
 import re
@@ -64,8 +65,8 @@ def release(tag, prerelease=False, draft=False, assets=("app.tar.gz",)):
 class FakeGitHub(watch.GitHub):
     """Answers at the HTTP level, so request() with its caching and limits is covered."""
 
-    def __init__(self, cache=None, workflows=("lint.yml", "scan.yml", "build.yml")):
-        super().__init__("token", cache)
+    def __init__(self, cache=None, workflows=("lint.yml", "scan.yml", "build.yml"), token="token"):
+        super().__init__(token, cache)
         self.releases = {}  # package -> [release]
         self.tags = {}  # (package, tag) -> git object
         self.annotated = {}  # sha -> git object
@@ -99,7 +100,9 @@ class FakeGitHub(watch.GitHub):
             self.writes.append((method, path))
         status, result = self.route(method, path, query, body)
         raw = b"" if result is None else json.dumps(result).encode()
-        etag = f'"{hash(raw)}"'
+        # As observed on api.github.com: the ETag depends on the Authorization header.
+        seen = f"{headers['Accept']}:{headers['Authorization']}:".encode()
+        etag = f'"{hashlib.sha256(seen + raw).hexdigest()}"'
         reply = {"X-RateLimit-Remaining": str(self.rate_remaining), "ETag": etag}
         if status == 200 and headers.get("If-None-Match") == etag:
             return 304, reply, b""
@@ -168,7 +171,9 @@ class FakeGitHub(watch.GitHub):
             return 201, {}
         if m := re.fullmatch(r"/actions/workflows/([\w.]+)/runs", path):
             runs = [d for d in self.dispatches if d["workflow"] == m[1] and d["sha"] == query["head_sha"]]
-            return 200, {"total_count": len(runs)}
+            # GitHub's own pull_request run, waiting for approval.
+            waiting = 1 if m[1] == "lint.yml" and query.get("event") != "workflow_dispatch" else 0
+            return 200, {"total_count": len(runs) + waiting}
         if m := re.fullmatch(r"/actions/workflows/([\w.]+)/dispatches", path):
             self.dispatches.append({"workflow": m[1], "sha": self.refs[body["ref"]], **body})
             return 204, None
@@ -407,16 +412,22 @@ class WatchTest(unittest.TestCase):
         self.run_watch()
         self.assertEqual(self.candidate()["commit"], sha(51))
 
-    def test_unchanged_upstream_answers_304(self):
+    def test_unchanged_upstream_answers_304_with_another_token(self):
         self.gh.add("up/app", release("v1.0.0"))
         self.run_watch()
         self.assertTrue(self.gh.cache_changed)
-        again = FakeGitHub(cache=json.loads(json.dumps(self.gh.cache)))
+        again = FakeGitHub(cache=json.loads(json.dumps(self.gh.cache)), token="next run")
         again.add("up/app", release("v1.0.0"))
         self.gh = again
         self.assertEqual(self.run_watch()[0][0][1], "up to date at 1.0.0")
         self.assertEqual(again.stats, {"requests": 1, "not_modified": 1})
         self.assertFalse(again.cache_changed)
+        self.assertFalse(again.etag_mismatch)
+
+    def test_changed_etag_formula_is_noticed(self):
+        self.gh.replies = [(200, {"ETag": '"something else"'}, b"[]")]
+        self.assertEqual(self.run_watch()[0][0][1], "up to date at 1.0.0")
+        self.assertTrue(self.gh.etag_mismatch)
 
     def test_stops_cleanly_when_the_limit_is_nearly_used_up(self):
         self.recipe("zzz")
