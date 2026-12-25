@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "package": "uxsoft/girard-rs",
+  "alias": "girard",
+  "old_version": "0.1.64",
+  "new_version": "0.1.65",
+  "tag": "v0.1.65",
+  "commit": "134c061e6e4c2ef3701229d40c517e7e1ddce222",
+  "prerelease": false,
+  "release_url": "https://github.com/uxsoft/girard-rs/releases/tag/v0.1.65",
+  "published_at": "2026-12-22T10:08:44Z",
+  "gap_platforms": [
+    "linux/arm64"
+  ],
+  "skipped_versions": [],
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "size": 289,
+      "digest": "sha256:f9e813dbe5b5348d6a9971f61ba17b40c37bd75c703e1d3e6cfe2ff4c4b6879d",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.65/SHA256SUMS"
+    },
+    {
+      "name": "girard-0.1.65-linux-x86_64.tar.gz",
+      "size": 206791564,
+      "digest": "sha256:3c90fb1cee6971c9ed4b7d306e7777c7be7968675ed6334a7c561862d82e945c",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.65/girard-0.1.65-linux-x86_64.tar.gz"
+    },
+    {
+      "name": "girard-0.1.65-macos-arm64.tar.gz",
+      "size": 404779582,
+      "digest": "sha256:e0905989ee87f8680b1a8752f21d92a4cc5948256c8a92fa871931a6cc9dc4f4",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.65/girard-0.1.65-macos-arm64.tar.gz"
+    },
+    {
+      "name": "girard_0.1.65_amd64.deb",
+      "size": 152349772,
+      "digest": "sha256:bad14ea2498d22c993c0e95a2dde8b2e6067813bd7ba15c1d0783d434c495687",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.65/girard_0.1.65_amd64.deb"
+    }
+  ]
+}
