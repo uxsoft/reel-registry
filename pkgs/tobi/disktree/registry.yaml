@@ -7,8 +7,8 @@ packages:
       - name: disktree # mise use -g aqua:disktree
     description: A treemap for finding and removing what fills your disk
     supported_envs:
+      # No linux/arm64: reel only targets linux-x64 and macos-arm64.
       - linux/amd64
-      - linux/arm64
       - darwin/arm64
     asset: disktree-{{trimV .Version}}-{{.Arch}}-{{.OS}}.{{.Format}}
     format: tar.gz

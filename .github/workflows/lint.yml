@@ -40,7 +40,7 @@ jobs:
         run: conftest verify --policy policy
       - name: Policies (aqua + reel aliases + allow-list)
         run: conftest test --policy policy --all-namespaces --combine registry.yaml pkgs/*/*/registry.yaml pkgs/*/*/pkg.yaml
-      - name: Unit tests of the watcher, the scan, approvals and yanks
+      - name: Unit tests of the watcher, builds, the scan, approvals and yanks
         run: python3 -m unittest discover -s scripts/tests
 
   schema:
@@ -118,3 +118,4 @@ jobs:
         env:
           AQUA_GITHUB_TOKEN: ${{ github.token }}
       - run: actionlint -color
+      - run: shellcheck -x -P SCRIPTDIR builds/lib.sh builds/*/*/build.sh

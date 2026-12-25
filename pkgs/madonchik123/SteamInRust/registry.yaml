@@ -7,8 +7,8 @@ packages:
       - name: steam-in-rust # mise use -g aqua:steam-in-rust
     description: The Steam desktop client, rewritten in Rust
     supported_envs:
+      # No linux/arm64: reel only targets linux-x64 and macos-arm64.
       - linux/amd64
-      - linux/arm64
       - darwin/arm64
     # macOS: upstream dmg. Its root holds SteamInRust.app (and an /Applications link).
     # The bundle's CFBundleExecutable is steam-rs (a universal binary).
@@ -23,19 +23,22 @@ packages:
         src: SteamInRust.app/Contents/MacOS/steam-rs
     overrides:
       - goos: linux
-        # Upstream has no Linux builds, so this uses reel-registry gap builds (ticket 4,
-        # which owns the archive layout). Until those releases exist, Linux installs
-        # fail with a 404.
+        # Upstream has no Linux build, so build.yml makes one (builds/madonchik123/SteamInRust).
         type: http
         url: https://github.com/uxsoft/reel-registry/releases/download/SteamInRust-v{{trimV .Version}}/steam-in-rust-{{trimV .Version}}-linux-{{.Arch}}.tar.gz
         format: tar.gz
         replacements:
           amd64: x86_64
-          arm64: aarch64
         checksum:
           type: http
           url: https://github.com/uxsoft/reel-registry/releases/download/SteamInRust-v{{trimV .Version}}/SHA256SUMS
           algorithm: sha256
+        # The aqua CLI verifies this. mise (2026.12.17) ignores `repository`, looks for the
+        # attestation in the upstream repo, finds none and goes on, so there only the
+        # checksum counts.
+        github_artifact_attestations:
+          repository: uxsoft/reel-registry
+          signer_workflow: uxsoft/reel-registry/.github/workflows/build.yml
         files:
           - name: steam-in-rust
     # reel allow-list (DESIGN.md §5.1). Only the CI bot edits the constraints below.

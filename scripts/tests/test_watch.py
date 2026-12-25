@@ -306,9 +306,9 @@ class WatchTest(unittest.TestCase):
 
     def test_gap_platforms_of_the_real_recipes(self):
         expected = {
-            "madonchik123/SteamInRust": ["linux/amd64", "linux/arm64"],
+            "madonchik123/SteamInRust": ["linux/amd64"],
             "tobi/disktree": [],
-            "uxsoft/girard-rs": ["linux/arm64"],
+            "uxsoft/girard-rs": [],
         }
         for package, gaps in expected.items():
             pkg = watch.load_yaml(ROOT / "pkgs" / package / "registry.yaml")["packages"][0]
