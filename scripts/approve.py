@@ -169,9 +169,12 @@ def comment_body(decision, run_id, done=None):
     else:
         lines.append(f"⛔ **{name} is blocked.** It stays uninstallable. {link} (the full record is its `scan-record` artifact)")
         lines += ["", "| Blocking check | Result |", "|---|---|"]
-        for b in decision.blockers:
+        idle = [b for b in decision.blockers if b["summary"].startswith(scan.DID_NOT_RUN)]
+        for b in [b for b in decision.blockers if b not in idle]:
             lines.append(f"| {watch.code(b['id'])} | {watch.code(b['summary'])} |")
             lines += [f"| | {watch.code(f['id'])}: {watch.code(f['message'])} |" for f in b["findings"][:10]]
+        if idle:
+            lines.append(f"| {len(idle)} more | didn't run: {', '.join(watch.code(b['id']) for b in idle)} |")
         lines.append("")
         if decision.may_accept:
             lines += [

@@ -285,7 +285,8 @@ class VirusTotal(unittest.TestCase):
 
     def test_unknown_file_is_uploaded(self):
         done = (200, {"data": {"attributes": {"status": "completed"}}})
-        r = self.check((404, {}), (200, {"data": {"id": "an=="}}), done, report(undetected=60))
+        # VirusTotal needs a moment before it knows the analysis it just started.
+        r = self.check((404, {}), (200, {"data": {"id": "an=="}}), (404, {}), done, report(undetected=60))
         self.assertEqual(r["status"], "pass")
         self.assertIn("filename=sample", self.vt.calls[1][1])
 

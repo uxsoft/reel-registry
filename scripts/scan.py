@@ -37,6 +37,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY") or "uxsoft/reel-registry"
 # Only these can warn. A fail of any other check blocks the version.
 ADVISORY = ("osv", "cargo-audit", "scorecard")
 MAX_ACCEPTABLE_ENGINES = 2
+DID_NOT_RUN = "did not run"
 
 MAX_ARCHIVE = 2 * 1024**3
 MAX_TREE = 8 * 1024**3
@@ -125,7 +126,7 @@ def verdict_of(checks, expected):
         raise ScanError("duplicate check results")
     blockers = [c for c in checks if c["status"] == "fail" and is_blocking(c["id"])]
     missing = [i for i in expected if i not in ids]
-    blockers += [result(i, "fail", "did not run") for i in missing if is_blocking(i)]
+    blockers += [result(i, "fail", DID_NOT_RUN) for i in missing if is_blocking(i)]
     return ("blocked" if blockers else "passed"), blockers
 
 
@@ -786,9 +787,20 @@ class VirusTotal:
         # path is a name we chose, never upstream's.
         return self.ok("-F", f"file=@{path};filename=sample", url, big=True)["id"]
 
+    def found(self, url):
+        """Like ok(), for something VirusTotal just created. It answers 404 for a while."""
+        for _ in range(20):
+            status, reply = self.call(url)
+            if status != 404:
+                break
+            self.sleep(30)
+        if status != 200:
+            raise ScanError(f"VirusTotal answered HTTP {status}: {(reply.get('error') or {}).get('message', '')}")
+        return reply["data"]
+
     def wait(self, analysis):
         while True:
-            state = self.ok(f"{self.API}/analyses/{urllib.parse.quote(analysis, safe='')}")["attributes"]["status"]
+            state = self.found(f"{self.API}/analyses/{urllib.parse.quote(analysis, safe='')}")["attributes"]["status"]
             if state == "completed":
                 return
             if time.monotonic() - self.start > self.DEADLINE:
@@ -802,7 +814,7 @@ class VirusTotal:
         if status == 404:
             print(f"  unknown to VirusTotal, uploading {path.stat().st_size} bytes", flush=True)
             self.wait(self.upload(path))
-            attributes = self.ok(url)["attributes"]
+            attributes = self.found(url)["attributes"]
         elif status == 200:
             attributes = reply["data"]["attributes"]
             if not sum((attributes.get("last_analysis_stats") or {}).values()):
@@ -887,7 +899,9 @@ def advisory_result(check_id, findings, tool, checked):
     if not findings:
         return result(check_id, "pass", f"no known vulnerabilities in {checked}", tool=tool)
     serious = sum(f["severity"] in ("critical", "high") for f in findings)
-    return result(check_id, "warn", f"{len(findings)} advisories in {checked}, {serious} critical or high", findings, tool)
+    unrated = sum(f["severity"] == "unknown" for f in findings)
+    summary = f"{len(findings)} advisories in {checked}: {serious} critical or high, {unrated} without a severity"
+    return result(check_id, "warn", summary, findings, tool)
 
 
 def check_osv(check_id, locks):
@@ -988,7 +1002,7 @@ def smoke_results(plan, jobs):
     for leg in smoke_legs(plan):
         job = outcome.get(f"smoke {leg['platform']} {leg['system']}")
         if job is None or job["conclusion"] == "skipped":
-            results.append(result(smoke_id(leg), "fail", "did not run, because an earlier check failed"))
+            results.append(result(smoke_id(leg), "fail", f"{DID_NOT_RUN}, because an earlier check failed"))
         elif job["conclusion"] == "success":
             results.append(result(smoke_id(leg), "pass", "installs with mise, and the start check passed"))
         else:
@@ -997,12 +1011,11 @@ def smoke_results(plan, jobs):
 
 
 def make_record(plan, checks, digests, run_info, now):
-    checks = checks + [
-        result(i, "fail" if is_blocking(i) else "warn", "did not run")
-        for i in expected_checks(plan)
-        if i not in {c["id"] for c in checks}
-    ]
-    verdict, _ = verdict_of(checks, expected_checks(plan))
+    expected = expected_checks(plan)
+    ran = {c["id"] for c in checks}
+    checks = checks + [result(i, "fail" if is_blocking(i) else "warn", DID_NOT_RUN) for i in expected if i not in ran]
+    checks.sort(key=lambda c: expected.index(c["id"]) if c["id"] in expected else len(expected))
+    verdict, _ = verdict_of(checks, expected)
     return {
         "schema": 1,
         "package": plan["package"],
