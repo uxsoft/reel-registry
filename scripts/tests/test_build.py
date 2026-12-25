@@ -43,11 +43,16 @@ class FakeGitHub:
 
     def __init__(self):
         self.releases, self.log, self.commit, self.head, self.resolved = [], [], COMMIT, "head", 0
+        self.record = None  # main's scan record
 
     def pages(self, path):
         return list(self.releases)
 
     def get(self, path, ok_missing=False, conditional=False):
+        if "/contents/scans/" in path:
+            if self.record is None and ok_missing:
+                return None
+            return {"content": base64.b64encode(json.dumps(self.record).encode()).decode()}
         if path.endswith("?ref=main"):
             return {"content": base64.b64encode(RECIPE.encode()).decode()}
         if "/git/ref/tags/" in path:
@@ -181,18 +186,51 @@ class Build(unittest.TestCase):
     # The release
 
     CREATED = ["draft", "+app-1.1.0-linux.tar.gz", "+SHA256SUMS", "+build.json", "go live"]
+    CREATED_BY_HAND = [step.replace("1.1.0", "1.0.0") for step in CREATED]
 
     def test_first_build_goes_live_only_when_complete(self):
         self.assertEqual(self.publish(self.candidate()), ("create", self.CREATED))
 
-    def test_first_build_of_an_approved_version(self):
-        self.assertEqual(self.publish(self.by_hand())[0], "create")
+    def scanned(self, content="x", **changes):
+        """main's scan record of v1.0.0, whose gap archive held content."""
+        digest = hashlib.sha256(content.encode()).hexdigest()
+        return {
+            "package": "up/app", "version": "1.0.0", "tag": "v1.0.0", "commit": COMMIT, "verdict": "passed",
+            "archives": [
+                {"platform": "linux/amd64", "name": "app-1.0.0-linux.tar.gz", "sha256": digest, "source": "gap-build"},
+                {"platform": "darwin/arm64", "name": "app-v1.0.0-darwin.zip", "sha256": "0" * 64, "source": "upstream"},
+            ],
+        } | changes  # fmt: skip
+
+    def test_missing_release_of_an_approved_version_takes_only_the_scanned_archives(self):
+        self.gh.record = self.scanned()
+        with self.assertRaisesRegex(ScanError, "isn't the one that was scanned"):
+            self.publish(self.by_hand(), "y")
+        self.assertEqual((self.gh.log, self.gh.releases), ([], []))
+        self.assertEqual(self.publish(self.by_hand(), "x"), ("create", self.CREATED_BY_HAND))
+
+    def test_approved_version_without_a_matching_scan_record_is_not_built(self):
+        upstream_only = [a for a in self.scanned()["archives"] if a["source"] == "upstream"]
+        for record in (
+            None,
+            self.scanned(commit=MOVED),
+            self.scanned(verdict="blocked"),
+            {"package": "up/app", "version": "1.0.0", "tag": "v1.0.0", "verdict": "unscanned"},
+            self.scanned(archives=upstream_only),
+        ):
+            self.gh.record = record
+            with self.assertRaises(ScanError):  # in the plan job, so nothing is built
+                build.decide(self.gh, self.by_hand())
+            with self.assertRaises(ScanError):
+                self.publish(self.by_hand())
+            self.assertEqual((self.gh.log, self.gh.releases), ([], []))
 
     def test_draft_of_a_failed_run_is_removed(self):
         self.gh.releases.append({"id": 5, "tag_name": "app-v1.1.0", "draft": True, "assets": []})
         self.assertEqual(self.publish(self.candidate())[1], ["delete release 5", *self.CREATED])
 
     def test_same_commit_again_changes_nothing(self):
+        self.gh.record = self.scanned()
         for plan in (self.candidate(), self.by_hand()):
             self.publish(plan)
             self.assertEqual(self.publish(plan, "other bytes"), ("nothing", []))
@@ -230,6 +268,7 @@ class Build(unittest.TestCase):
             self.assertEqual(self.publish(self.candidate())[0], "replace", name)
 
     def test_approved_release_is_never_changed(self):
+        self.gh.record = self.scanned()
         self.publish(self.by_hand())
         self.gh.commit = MOVED
         with self.assertRaisesRegex(ScanError, "never changed"):

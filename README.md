@@ -67,7 +67,7 @@ installs the app twice.
 
 ## Allow-list
 
-Each recipe accepts only versions this registry has scanned. A newer upstream release fails until CI approves it:
+Each recipe accepts only versions this registry has approved: the first one when the recipe was added, and scanned ones after it. A newer upstream release fails until CI approves it:
 
 ```
 This version has not been scanned by reel-registry yet. Pin the newest approved version or retry later.
@@ -124,7 +124,7 @@ Lint checks:
 - the workflows, with actionlint, and the scripts in `builds/`, with shellcheck
 - the unit tests in `scripts/tests`, and the schemas of `candidates/` and `scans/`
 
-A maintainer reviews and merges new recipes. After that, the app is watched automatically: see
+A maintainer reviews and merges new recipes. The version in a new recipe isn't scanned, so the review is its only check. After that, the app is watched automatically: see
 [How new versions are picked up](#how-new-versions-are-picked-up).
 
 To try a recipe locally:
@@ -239,11 +239,14 @@ blocked. Files that VirusTotal doesn't know are uploaded to it, which makes them
 - `build.json` in the release names the commit and the sha256 of every archive. The scan waits for it.
 - Building the same commit again changes nothing. If upstream moved the tag, the files are replaced, unless the version is
   already approved: then the build fails and the release stays as it is.
+- If an approved version's release is missing, only the very archives that were scanned may be published again: their sha256
+  must match `scans/<owner>/<repo>/<version>.json` on `main`. Most rebuilds differ in some bytes, so they fail. Approve a
+  newer version instead.
 
 To build a version that has no candidate file:
 
 ```sh
-gh workflow run build.yml -f release=madonchik123/SteamInRust@v0.24.1
+gh workflow run build.yml -f release=<owner>/<repo>@<tag>
 ```
 
 **To add a build,** write `builds/<owner>/<repo>/build.sh`. It runs in the upstream checkout and gets `VERSION`, `TARGET` and

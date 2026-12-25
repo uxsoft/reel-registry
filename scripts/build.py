@@ -101,6 +101,23 @@ def lists_on_main(gh, package):
     return listed, allowlist.yanked(pkg)
 
 
+def scanned_digests(gh, plan):
+    """The digests of the gap archives that passed the scan, by name, for an approved version.
+    None when main has no passed scan record of this commit that covers every gap archive."""
+    path = allowlist.scan_path(plan["package"], plan["version"])
+    file = gh.get(f"/repos/{REPO}/contents/{urllib.parse.quote(str(path))}?ref=main", ok_missing=True)
+    if not file:
+        return None
+    try:
+        record = json.loads(base64.b64decode(file["content"]))
+        if record["verdict"] != "passed" or any(record[k] != plan[k] for k in ("package", "version", "tag", "commit")):
+            return None
+        digests = {a["name"]: a["sha256"] for a in record["archives"] if a["source"] == "gap-build"}
+    except (ValueError, KeyError, TypeError) as e:
+        raise ScanError(f"{path} on main isn't usable: {scan.clean(e)}") from e
+    return digests if set(digests) == {a["name"] for a in plan["archives"]} and all(digests.values()) else None
+
+
 def find_release(gh, tag):
     return gh.get(f"/repos/{REPO}/releases/tags/{urllib.parse.quote(tag, safe='')}", ok_missing=True)
 
@@ -121,8 +138,12 @@ def is_complete(gh, release, plan):
         return False
 
 
-def decide(gh, plan):
-    """What may happen to the release: ("nothing" | "create" | "replace", the release)."""
+def decide(gh, plan, built=None):
+    """What may happen to the release: ("nothing" | "create" | "replace", the release).
+    built is {archive name: sha256}, once the archives exist.
+
+    An approved version is installable at once, so its release may only ever hold the archives
+    that were scanned. Most builds aren't reproducible, so a rebuild rarely qualifies."""
     if not plan["archives"]:
         return "nothing", None
     approved, yanked = lists_on_main(gh, plan["package"])
@@ -130,6 +151,15 @@ def decide(gh, plan):
         raise ScanError(f"{plan['tag']} is yanked, so it isn't built")
     release = find_release(gh, plan["gap_tag"])
     if release is None:
+        if plan["tag"] in approved:
+            scanned = scanned_digests(gh, plan)
+            if scanned is None:
+                raise ScanError(
+                    f"{plan['tag']} is approved, but main has no scan record for a gap build of {plan['commit']}, "
+                    "so a new build would reach users unscanned"
+                )
+            if built is not None and built != scanned:
+                raise ScanError(f"{plan['tag']} is approved, and this build isn't the one that was scanned")
         return "create", None
     if is_complete(gh, release, plan):
         return "nothing", release
@@ -198,10 +228,10 @@ def wait_until_live(gh, plan, files, sleep):
 
 def publish(gh, plan, folder, branch, head_sha, sleep=time.sleep):
     check_still_current(gh, plan, branch, head_sha)
-    action, release = decide(gh, plan)
+    archives = [folder / a["name"] for a in plan["archives"]]
+    action, release = decide(gh, plan, {f.name: scan.sha256_file(f) for f in archives})
     if action == "nothing":
         return action
-    archives = [folder / a["name"] for a in plan["archives"]]
     title = f"{plan['package']} {plan['tag']}"
     if action == "create":
         # A draft can't be downloaded, so nobody sees half a release.
