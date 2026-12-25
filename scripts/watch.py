@@ -11,7 +11,7 @@ Needs yq (mikefarah) on PATH. Environment:
   GITHUB_REPOSITORY   this registry (default uxsoft/reel-registry)
   WATCH_PACKAGE       only this <owner>/<repo>
   WATCH_DRY_RUN       "true": report what would happen, change nothing
-  WATCH_CACHE         file for ETags and response bodies
+  WATCH_CACHE         file that keeps upstream responses between runs
 """
 
 import base64
@@ -258,13 +258,28 @@ def body_of(c, path):
 # --- GitHub API -----------------------------------------------------------------------
 
 
+def etag_for(headers, body):
+    """The ETag GitHub gives this body for these request headers.
+
+    GitHub hashes the Authorization header into the ETag, and GITHUB_TOKEN is new in every
+    run, so an ETag saved by the previous run never matches. Working it out from the saved
+    body does. The formula isn't documented. If it changes, GitHub answers 200 instead of
+    304, which costs requests but is still correct, and the run logs a warning.
+    """
+    prefix = f"{headers['Accept']}:{headers.get('Authorization', '')}:"
+    if "Authorization" not in headers:
+        prefix = f"{headers['Accept']}:"
+    return f'"{hashlib.sha256((prefix + body).encode()).hexdigest()}"'
+
+
 class GitHub:
     def __init__(self, token, cache=None):
         self.token = token
-        self.cache = cache or {}  # url -> {"etag", "body"}
+        self.cache = cache or {}  # url -> response body as sent
         self.used = set()
         self.cache_changed = False
         self.stopped = False  # by the rate limit
+        self.etag_mismatch = False
         self.stats = {"requests": 0, "not_modified": 0}
         self.remaining = None
 
@@ -288,8 +303,8 @@ class GitHub:
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         cached = self.cache.get(url) if conditional else None
-        if cached:
-            headers["If-None-Match"] = cached["etag"]
+        if cached is not None:
+            headers["If-None-Match"] = etag_for(headers, cached)
         data = None
         if body is not None:
             data = json.dumps(body).encode()
@@ -321,9 +336,9 @@ class GitHub:
 
         if conditional:
             self.used.add(url)
-        if status == 304 and cached:
+        if status == 304 and cached is not None:
             self.stats["not_modified"] += 1
-            return cached["body"]
+            return json.loads(cached)
         if status == 404 and ok_missing:
             return None
         if not 200 <= status < 300:
@@ -332,11 +347,14 @@ class GitHub:
             except (ValueError, AttributeError):
                 message = ""
             raise WatchError(f"{method} {path}: HTTP {status} {message}".strip())
-        result = json.loads(raw) if raw else None
-        if conditional and reply.get("ETag"):
-            self.cache[url] = {"etag": reply["ETag"], "body": result}
-            self.cache_changed = True
-        return result
+        if conditional:
+            text = raw.decode()
+            if reply.get("ETag", "").removeprefix("W/") != etag_for(headers, text):
+                self.etag_mismatch = True
+            if text != cached:
+                self.cache[url] = text
+                self.cache_changed = True
+        return json.loads(raw) if raw else None
 
     @staticmethod
     def _rate_limit_wait(reply, raw):
@@ -534,13 +552,16 @@ class Watcher:
             self.log(f"#{pr['number']} superseded by #{number}")
 
     def dispatch(self, branch, path, head, needed):
-        """Starts each workflow on the PR branch, unless it already ran for this commit."""
+        """Starts each workflow on the PR branch, unless it was already started for this
+        commit. Only dispatched runs count: GitHub also creates a pull_request run for the
+        PR, but for a PR opened with GITHUB_TOKEN that one waits for a maintainer's approval.
+        """
         for workflow in needed:
             if workflow not in self.workflows:
                 self.log(f"::warning::{workflow} isn't on {self.base} yet, not started for {branch}")
                 continue
             base = f"/repos/{self.repo}/actions/workflows/{workflow}"
-            if self.gh.get(f"{base}/runs?head_sha={head}&per_page=1")["total_count"]:
+            if self.gh.get(f"{base}/runs?head_sha={head}&event=workflow_dispatch&per_page=1")["total_count"]:
                 continue
             inputs = {} if workflow == "lint.yml" else {"candidate": path}
             self.gh.request("POST", f"{base}/dispatches", {"ref": branch, "inputs": inputs})
@@ -588,7 +609,7 @@ def main():
         try:
             cache = json.loads(pathlib.Path(cache_path).read_text())
         except ValueError:
-            print("ignoring an unreadable ETag cache")
+            print("ignoring an unreadable cache")
 
     gh = GitHub(os.environ.get("GITHUB_TOKEN", ""), cache)
     results, failed = run(
@@ -602,6 +623,9 @@ def main():
     for name, result in results:
         print(f"{name}: {result}")
     print(f"{gh.stats['requests']} API requests, {gh.stats['not_modified']} not modified (304), {gh.remaining} left")
+
+    if gh.etag_mismatch:
+        print("::warning::GitHub computes ETags differently now, so nothing answers 304. Update etag_for().")
 
     if cache_path and gh.cache_changed:
         # A complete run drops entries nothing asked for any more.

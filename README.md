@@ -150,6 +150,9 @@ gh workflow run watch.yml -f package=tobi/disktree -f dry_run=true
 GITHUB_TOKEN=$(gh auth token) WATCH_DRY_RUN=true ./scripts/watch.py   # locally, needs yq
 ```
 
+The checks appear on the PR as runs the watcher started. GitHub also lists a second lint run on it as "waiting for
+approval", because `GITHUB_TOKEN` opened the PR. You can ignore that one.
+
 GitHub turns off scheduled workflows in a public repo after 60 days without activity. If that happens, turn it back on
 with `gh workflow enable watch.yml`.
 
