@@ -195,11 +195,14 @@ A blocking check that couldn't run also blocks. Then `approve.yml` takes over:
 - **Something failed:** it labels the PR `blocked` and comments with the reasons. The version stays uninstallable. The PR
   stays open, and is scanned again if upstream changes the release. The full record is the run's `scan-record` artifact.
 
+If GitHub had no free runner for a smoke test, which happens with macOS, the scan is repeated up to 3 times before the PR
+is blocked.
+
 What a maintainer can do with a blocked PR:
 
 ```sh
-gh run rerun <scan run id>     # after a temporary problem, such as VirusTotal being unavailable
-gh pr close <number>           # reject the version, the watcher then proposes the next older one
+gh run rerun <scan run id> --failed   # after a temporary problem, such as VirusTotal being unavailable
+gh pr close <number>                  # reject the version, the watcher then proposes the next older one
 gh workflow run approve.yml -f run_id=<scan run id> -f accept_virustotal='<why it is a false positive>'
 ```
 

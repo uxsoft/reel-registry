@@ -5,6 +5,7 @@ import copy
 import hashlib
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -41,7 +42,7 @@ class FakeGitHub:
             "head": {"ref": BRANCH, "sha": test.head}, "base": {"ref": "main"},
         }  # fmt: skip
         self.run = {
-            "id": 5, "run_attempt": 1, "path": ".github/workflows/scan.yml", "event": "workflow_dispatch",
+            "id": 5, "run_attempt": 1, "status": "completed", "path": ".github/workflows/scan.yml", "event": "workflow_dispatch",
             "head_repository": {"full_name": scan.REPO}, "head_branch": BRANCH, "head_sha": test.head,
         }  # fmt: skip
         self.files = [{"filename": CANDIDATE, "status": "added"}]
@@ -84,8 +85,19 @@ class FakeGitHub:
         return [c for c in self.calls if text in c[1]]
 
 
+def fixed_versions(text, tag):
+    """A real recipe with a known allow-list. The live one changes with every approval and
+    yank, and these tests must not depend on that: approvals wait for them."""
+    text = re.sub(r'(?m)^ +- version_constraint: Version == .*\n +error_message: .*\n', "", text)
+    text, count = re.subn(r"(?m)^( +version_constraint: )Version in \[.*\]$", rf'\g<1>Version in ["{tag}"]', text)
+    assert count == 1
+    return text
+
+
 class Repo(unittest.TestCase):
-    """A remote that holds the real registry, and a clone of it."""
+    """A remote that holds the real registry with fixed versions, and a clone of it."""
+
+    VERSIONS = {RECIPE: "v0.1.66", "pkgs/tobi/disktree/registry.yaml": "v0.11.0"}
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -101,6 +113,9 @@ class Repo(unittest.TestCase):
         for name in files:
             (seed / name).parent.mkdir(parents=True, exist_ok=True)
             (seed / name).write_bytes((ROOT / name).read_bytes())
+        for name, tag in self.VERSIONS.items():
+            (seed / name).write_text(fixed_versions((seed / name).read_text(), tag))
+        scan.run("argd", "generate-registry", cwd=seed)
         git(seed, "init", "-q", "-b", "main")
         git(seed, "add", ".")
         git(seed, "commit", "-qm", "base")
@@ -141,7 +156,7 @@ class Approve(Repo):
         self.head = git(self.other, "rev-parse", "HEAD")
         git(self.other, "checkout", "-q", "main")
 
-        pkg = allowlist.package_of(allowlist.parse((ROOT / RECIPE).read_text()))
+        pkg = allowlist.package_of(allowlist.parse((self.clone / RECIPE).read_text()))
         self.plan = scan.make_plan(candidate, pkg, hashlib.sha256(raw.encode()).hexdigest())
         checks = [scan.result(i, "pass", "ok") for i in scan.expected_checks(self.plan)]
         info = {"id": 5, "attempt": 1, "url": "https://github.com/x/actions/runs/5", "head_sha": self.head}
@@ -195,6 +210,19 @@ class Approve(Repo):
         self.assertEqual(self.gh.did("/merge"), [])
         self.approve()
         self.assertEqual(len(self.gh.comments), 1)  # updated, not repeated
+
+    def test_missing_runner_repeats_the_scan_a_few_times(self):
+        self.fail("smoke:darwin/arm64:macos-15")
+        mac = next(c for c in self.record["checks"] if c["id"] == "smoke:darwin/arm64:macos-15")
+        mac["summary"] = f"{scan.NO_RUNNER}: u"
+        self.assertIn("attempt 2", self.approve())
+        self.assertEqual([c[1].rsplit("/", 1)[1] for c in self.gh.calls], ["rerun-failed-jobs"])
+        self.gh.run["run_attempt"] = self.record["run"]["attempt"] = approve.MAX_SCAN_ATTEMPTS
+        self.assertIn("is blocked", self.approve())
+        self.gh.run["run_attempt"] = self.record["run"]["attempt"] = 1
+        self.fail("clamav:linux/amd64")
+        self.assertIn("is blocked", self.approve())
+        self.assertEqual(len(self.gh.did("rerun-failed-jobs")), 1)
 
     def test_the_records_own_verdict_is_not_believed(self):
         self.fail("smoke:darwin/arm64:macos-15")
@@ -269,14 +297,14 @@ class Approve(Repo):
     def test_main_moves_during_the_merge(self):
         self.gh.refuse_merges = 1
         disktree = "pkgs/tobi/disktree/registry.yaml"
-        changed = (ROOT / disktree).read_text().replace("A treemap for", "The treemap for")
+        changed = (self.clone / disktree).read_text().replace("A treemap for", "The treemap for")
         self.gh.on_merge = lambda: self.gh.refuse_merges and self.push_to_main(disktree, changed)
         self.assertIn("is approved", self.approve())
         self.assertIn("The treemap for", self.show(BRANCH, "registry.yaml"))
 
     def test_yanked_during_the_merge(self):
         self.gh.refuse_merges = 1
-        text = (ROOT / RECIPE).read_text()
+        text = (self.clone / RECIPE).read_text()
         yanked = allowlist.yank(allowlist.add(text, "v0.1.67"), "v0.1.67")
         self.gh.on_merge = lambda: self.gh.refuse_merges and self.push_to_main(RECIPE, yanked)
         with self.assertRaisesRegex(allowlist.AllowListError, "is yanked"):
