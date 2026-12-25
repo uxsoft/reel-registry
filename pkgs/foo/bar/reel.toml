@@ -1,0 +1,16 @@
+#:schema ../../../schema/reel.schema.json
+# Desktop integration for tobi/disktree, read by the reel helper. aqua ignores this file.
+app_id = "disktree"
+
+[linux.desktop]
+# A template inside the archive. reel fills in the @KEY@ placeholders.
+template = "disktree-{version}-{arch}-linux/disktree.desktop.in"
+substitute = { BINDIR = "{install_dir}/disktree-{version}-{arch}-linux", VERSION = "{version}" }
+
+[[linux.icons]]
+src = "disktree-{version}-{arch}-linux/disktree.svg"
+size = "scalable"
+name = "disktree"
+
+[macos]
+app = "disktree.app"

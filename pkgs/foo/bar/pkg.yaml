@@ -1,0 +1,2 @@
+packages:
+  - name: foo/bar@v0.11.0
