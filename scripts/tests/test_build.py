@@ -205,6 +205,23 @@ class Build(unittest.TestCase):
             "+app-1.1.0-linux.tar.gz", "+SHA256SUMS", "+build.json"]))  # fmt: skip
         self.assertEqual(build.decide(self.gh, plan)[0], "nothing")
 
+    def test_replacement_succeeds_while_downloads_are_still_the_old_files(self):
+        self.publish(self.candidate())
+        old = {a["name"]: a["browser_download_url"] for a in self.gh.releases[0]["assets"]}
+
+        def upload(plan, files):
+            self.gh.upload(plan, files)
+            for a in self.gh.releases[0]["assets"]:
+                a["browser_download_url"] = old[a["name"]]
+
+        with mock.patch.object(build, "upload", upload):
+            self.assertEqual(self.publish(self.candidate(commit=MOVED), "y")[0], "replace")
+
+    def test_incomplete_upload_fails(self):
+        with mock.patch.object(build, "upload", lambda plan, files: self.gh.upload(plan, files[:1])):
+            with self.assertRaisesRegex(ScanError, "after the upload: SHA256SUMS, build.json"):
+                self.publish(self.candidate())
+
     def test_damaged_release_is_replaced(self):
         for name in ("build.json", "SHA256SUMS", "app-1.1.0-linux.tar.gz"):
             self.publish(self.candidate())

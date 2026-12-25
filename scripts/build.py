@@ -181,6 +181,21 @@ def upload(plan, files):
     subprocess.run(["gh", "release", "upload", plan["gap_tag"], "--repo", REPO, *map(str, files)], check=True)
 
 
+def wait_until_live(gh, plan, files, sleep):
+    """Compares GitHub's digests with our files. Downloading them instead would fail after a
+    replacement, because the download servers can go on serving the old files for a while."""
+    want = {f.name: scan.sha256_file(f) for f in files}
+    for attempt in range(12):
+        if attempt:
+            sleep(5)
+        release = find_release(gh, plan["gap_tag"])
+        live = {a["name"]: scan.digest_of(a) for a in release["assets"]} if release else {}
+        if live == want:
+            return
+    wrong = sorted(name for name in want.keys() | live.keys() if live.get(name) != want.get(name))
+    raise ScanError(f"{plan['gap_tag']} isn't complete after the upload: {', '.join(wrong)}")
+
+
 def publish(gh, plan, folder, branch, head_sha, sleep=time.sleep):
     check_still_current(gh, plan, branch, head_sha)
     action, release = decide(gh, plan)
@@ -204,12 +219,8 @@ def publish(gh, plan, folder, branch, head_sha, sleep=time.sleep):
         gh.request("PATCH", f"/repos/{REPO}/releases/{release['id']}", {"name": title, "body": notes(plan)})
         upload(plan, [*archives, folder / "SHA256SUMS"])
         upload(plan, [folder / "build.json"])
-    for _ in range(6):  # GitHub needs a moment to show it
-        release = find_release(gh, plan["gap_tag"])
-        if release and is_complete(gh, release, plan):
-            return action
-        sleep(5)
-    raise ScanError(f"{plan['gap_tag']} isn't complete after the upload")
+    wait_until_live(gh, plan, [*archives, folder / "SHA256SUMS", folder / "build.json"], sleep)
+    return action
 
 
 # --- commands -------------------------------------------------------------------------
