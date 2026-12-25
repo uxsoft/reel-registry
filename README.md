@@ -85,6 +85,8 @@ pkgs/<owner>/<repo>/registry.yaml      # aqua package definition, including the 
 pkgs/<owner>/<repo>/pkg.yaml           # versions to test-install
 pkgs/<owner>/<repo>/reel.toml          # desktop integration for the reel helper (schema/reel.schema.json)
 pkgs/<owner>/<repo>/files/             # desktop files the registry supplies when upstream has none
+candidates/<owner>/<repo>/<version>.json  # a version being checked, written by the watcher (schema/candidate.schema.json)
+scripts/watch.py                       # the release watcher, run hourly by .github/workflows/watch.yml
 policy/                                # conftest policies run by lint (aqua's, plus reel's alias and allow-list rules)
 ```
 
@@ -108,14 +110,51 @@ Lint checks:
 - the `reel.toml` schema
 - `desktop-file-validate`
 - the workflows, with actionlint
+- the watcher's unit tests, and the schema of `candidates/`
 
-A maintainer reviews and merges new recipes. After that, CI raises the allow-list for new upstream versions.
+A maintainer reviews and merges new recipes. After that, the app is watched automatically: see
+[How new versions are picked up](#how-new-versions-are-picked-up).
 
 To try a recipe locally:
 
 ```sh
 MISE_AQUA_REGISTRIES=file://$PWD mise install aqua:disktree@0.11.0
 ```
+
+## How new versions are picked up
+
+`watch.yml` runs every hour. For each `pkgs/**/registry.yaml`, it compares upstream's newest GitHub release with the
+newest version in the recipe's allow-list. If upstream is ahead, it opens a PR such as "disktree 0.11.0 → 0.12.0" and
+starts lint, the scan and any gap builds on it.
+
+**To add an app to the watcher, merge its recipe.** There is no separate list. The watcher reads everything it needs from
+the recipe: the upstream repo, the approved version, yanked versions, and the platforms that need a gap build.
+
+- **Pre-releases** are ignored. To include them for one app, add this to its `reel.toml`:
+  ```toml
+  [watch]
+  prerelease = true
+  ```
+- **The PR changes no constraint.** It adds `candidates/<owner>/<repo>/<version>.json` with the upstream tag, the commit
+  it points at, the release assets, and the versions that were skipped.
+- **Each app has at most one open PR.** A newer version closes the older PR. If upstream adds assets or moves the tag,
+  the PR is updated and the checks run again.
+- **Closing a PR rejects that version.** The watcher won't open it again. Reopen the PR to reconsider it.
+- **The watcher only touches its own commits.** Once someone else pushes to a `watch/**` branch, it leaves it alone.
+- `version_filter` and `version_source` aren't supported. A recipe that uses them makes the run fail with a message.
+
+To run it by hand, for one app or as a dry run:
+
+```sh
+gh workflow run watch.yml -f package=tobi/disktree -f dry_run=true
+GITHUB_TOKEN=$(gh auth token) WATCH_DRY_RUN=true ./scripts/watch.py   # locally, needs yq
+```
+
+GitHub turns off scheduled workflows in a public repo after 60 days without activity. If that happens, turn it back on
+with `gh workflow enable watch.yml`.
+
+The watcher uses the built-in `GITHUB_TOKEN`. That needs the repo setting "Allow GitHub Actions to create and approve pull
+requests" (Settings → Actions → General).
 
 ## Licence
 

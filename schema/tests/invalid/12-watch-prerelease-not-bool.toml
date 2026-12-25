@@ -1,0 +1,7 @@
+app_id = "x"
+
+[macos]
+app = "X.app"
+
+[watch]
+prerelease = "yes"

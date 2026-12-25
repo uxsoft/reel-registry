@@ -40,6 +40,8 @@ jobs:
         run: conftest verify --policy policy
       - name: Policies (aqua + reel aliases + allow-list)
         run: conftest test --policy policy --all-namespaces --combine registry.yaml pkgs/*/*/registry.yaml pkgs/*/*/pkg.yaml
+      - name: Watcher unit tests
+        run: python3 -m unittest discover -s scripts/tests
 
   schema:
     name: aqua JSON Schema
@@ -61,7 +63,7 @@ jobs:
           done
 
   reel-toml:
-    name: reel.toml schema
+    name: reel.toml and candidate schemas
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -74,6 +76,11 @@ jobs:
       - run: ./scripts/check-reel-toml.sh
         env:
           CHECK_JSONSCHEMA: pipx run check-jsonschema==0.40.0
+      - name: Validate candidates/**/*.json
+        run: |
+          shopt -s globstar nullglob
+          pipx run check-jsonschema==0.40.0 --schemafile schema/candidate.schema.json \
+            schema/tests/candidate.json candidates/**/*.json
 
   desktop:
     name: desktop-file-validate
