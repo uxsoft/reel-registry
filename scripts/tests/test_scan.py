@@ -255,6 +255,22 @@ class Files(unittest.TestCase):
         self.assertIn("Exec=/opt/app --x %U\n", out)
         self.assertIn("Exec=/opt/app new\n", out)
 
+    def test_a_package_without_reel_toml_is_a_command_line_program(self):
+        root, tree = self.dir / "root", self.dir / "tree"
+        (root / "pkgs/o/cli").mkdir(parents=True)
+        tree.mkdir()
+        a = {"platform": "linux/amd64", "files": ["cli"]}
+        with mock.patch.object(scan, "ROOT", root):
+            self.assertEqual(scan.version_args(scan.read_sidecar("o/cli")), ["--version"])
+            with self.assertRaisesRegex(scan.ScanError, "missing from the archive"):
+                scan.check_files("files:x", {"package": "o/cli"}, a, tree, self.dir)
+            (tree / "cli").write_text("x")
+            self.assertEqual(scan.check_files("files:x", {"package": "o/cli"}, a, tree, self.dir)["status"], "pass")
+
+    def test_version_args_of_an_app(self):
+        self.assertEqual(scan.version_args({"app_id": "x"}), [])
+        self.assertEqual(scan.version_args({"app_id": "x", "scan": {"version_args": ["--help"]}}), ["--help"])
+
 
 class FakeVirusTotal(scan.VirusTotal):
     def __init__(self, *replies):

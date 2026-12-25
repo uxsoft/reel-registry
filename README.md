@@ -111,7 +111,8 @@ Open a PR that adds `pkgs/<owner>/<repo>/` with these files:
 2. `pkg.yaml`, listing that version.
 3. `reel.toml`, which tells reel where the `.desktop` file, the icons and the `.app` are. If the program has an argument
    that prints something and exits without opening a window, name it, so that the scan can start the program:
-   `[scan]` with `version_args = ["--version"]`.
+   `[scan]` with `version_args = ["--version"]`. Only a command-line program such as `reel` has no `reel.toml`. The scan
+   starts it with `--version`.
 4. If upstream ships no Linux desktop files, `files/<app>.desktop` and an icon, with their sources noted.
 5. A regenerated root registry: run `aqua i -l` (installs the tools pinned in `aqua.yaml`), then `argd gr`.
 
