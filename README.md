@@ -57,6 +57,7 @@ installs the app twice.
 
 | Name | Upstream | linux-x64 | macos-arm64 |
 |---|---|---|---|
+| `bambu-studio` | [bambulab/BambuStudio](https://github.com/bambulab/BambuStudio) | ✓, glibc 2.38+ | ✓ |
 | `disktree` | [tobi/disktree](https://github.com/tobi/disktree) | ✓ | ✓ |
 | `girard` | [uxsoft/girard-rs](https://github.com/uxsoft/girard-rs) | ✓ | ✓ |
 | `steam-in-rust` | [madonchik123/SteamInRust](https://github.com/madonchik123/SteamInRust) | registry build | ✓ |
