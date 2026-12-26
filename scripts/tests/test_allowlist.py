@@ -88,8 +88,10 @@ class AllowList(unittest.TestCase):
     def test_real_recipes(self):
         for path in ROOT.glob("pkgs/*/*/registry.yaml"):
             text = path.read_text()
-            self.assertIn('"v99.0.0"]', allowlist.add(text, "v99.0.0"))
-            for tag in allowlist.approved(allowlist.package_of(allowlist.parse(text)))[-1:]:
+            pkg = allowlist.package_of(allowlist.parse(text))
+            values = dict.fromkeys(allowlist.vars_of(pkg), "x")
+            self.assertIn('"v99.0.0"]', allowlist.add(text, "v99.0.0", values))
+            for tag in allowlist.all_approved(pkg)[-1:]:
                 self.assertIn(f'Version == "{tag}"', yank(text, tag))
 
 

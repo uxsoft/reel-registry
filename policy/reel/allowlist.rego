@@ -7,7 +7,8 @@ import rego.v1
 # versions nobody scanned: skipped ones, and backports published later.
 #
 # version_overrides may hold, in this order:
-#   - format changes, which install something, so they need the same list of tags;
+#   - format changes, and tags with their own values for the recipe's vars. They install
+#     something, so they need the same list of tags;
 #   - yanks: Version == "<tag>" with an error_message;
 #   - last, the catch-all that refuses every other version with error_message.
 # None of them may set no_asset: mise checks it first and then reports "no asset released"
@@ -15,7 +16,8 @@ import rego.v1
 
 reel_constraint_pattern := `^Version in \["[0-9A-Za-z._/+-]+"(, "[0-9A-Za-z._/+-]+")*\]$`
 
-# Only while the last approved version is yanked, so that it can be pulled right away.
+# Only while the last approved version is yanked, so that it can be pulled right away, or when
+# version_overrides entries approve the tags.
 reel_empty_constraint := "Version in []"
 
 reel_yank_pattern := `^Version == "[0-9A-Za-z._/+-]+"$`
@@ -36,8 +38,8 @@ deny contains msg if {
 	some pkg in entry.contents.packages
 	vc := object.get(pkg, "version_constraint", "")
 	not regex.match(reel_constraint_pattern, vc)
-	not reel_all_yanked(pkg)
-	msg := sprintf("%s: version_constraint %q must be the allow-list form Version in [\"<tag>\", ...] (empty only next to a yank)", [entry.path, vc])
+	not reel_empty_is_fine(pkg)
+	msg := sprintf("%s: version_constraint %q must be the allow-list form Version in [\"<tag>\", ...] (empty only next to a yank or an entry that approves tags)", [entry.path, vc])
 }
 
 deny contains msg if {
@@ -78,7 +80,14 @@ deny contains msg if {
 	msg := sprintf("%s: %s is yanked but still approved", [entry.path, tag])
 }
 
-reel_all_yanked(pkg) if {
+reel_empty_is_fine(pkg) if {
+	pkg.version_constraint == reel_empty_constraint
+	some vo in object.get(pkg, "version_overrides", [])
+	not reel_is_error(vo)
+	regex.match(reel_constraint_pattern, vo.version_constraint)
+}
+
+reel_empty_is_fine(pkg) if {
 	pkg.version_constraint == reel_empty_constraint
 	some vo in object.get(pkg, "version_overrides", [])
 	reel_is_error(vo)

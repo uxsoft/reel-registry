@@ -8,6 +8,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -228,6 +229,31 @@ class Files(unittest.TestCase):
         for i, member in enumerate([("../evil", None), ("evil", "/etc/passwd"), ("evil", "../../x")]):
             with self.assertRaises(tarfile.FilterError):
                 scan.extract(self.tar(member), "tar.gz", self.dir / str(i))
+        self.assertFalse((self.dir / "evil").exists())
+
+    def zip(self, *members):
+        path = self.dir / "a.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            for name, link in members:
+                info = zipfile.ZipInfo(name)
+                info.external_attr = (0o120777 if link else 0o100644) << 16
+                z.writestr(info, link or "x")
+        return path
+
+    def test_zip_with_the_links_of_a_macos_framework(self):
+        tree = scan.extract(self.zip(
+            ("F/Lib", "Versions/Current/Lib"), ("F/Versions/Current", "A"), ("F/Versions/A/Lib", None),
+        ), "zip", self.dir / "t")  # fmt: skip
+        self.assertEqual((tree / "F/Lib").read_text(), "x")
+
+    def test_zips_cannot_write_or_link_outside(self):
+        cases = [
+            [("../evil", None)], [("/evil", None)], [("a", "/etc/passwd")], [("a", "../../x")],
+            [("a", "b/.."), ("b", "a/../..")], [("d/l", ".."), ("d/m", "l/../x")], [("a", ".."), ("a/evil", None)],
+        ]  # fmt: skip
+        for i, members in enumerate(cases):
+            with self.assertRaises((scan.ScanError, OSError, RuntimeError), msg=members):
+                scan.extract(self.zip(*members), "zip", self.dir / str(i))
         self.assertFalse((self.dir / "evil").exists())
 
     def test_size_limits(self):

@@ -1,0 +1,8 @@
+app_id = "app"
+
+[linux.deb]
+file = "app"
+program = "usr/bin/app"
+
+[linux.desktop]
+file = "deb/usr/share/applications/app.desktop"

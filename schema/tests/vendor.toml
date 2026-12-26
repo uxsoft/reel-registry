@@ -1,0 +1,11 @@
+[apt]
+url = "https://example.com/apt"
+package = "app"
+key = "files/apt-key.asc"
+fingerprint = "0123456789ABCDEF0123456789ABCDEF01234567"
+
+[macos]
+feed = "https://example.com/mac/RELEASES.json"
+kind = "squirrel"
+team_id = "ABCDE12345"
+vars = { macos_build = '/App-([0-9a-f]{40})\.zip$' }

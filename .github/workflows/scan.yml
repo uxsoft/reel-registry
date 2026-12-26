@@ -40,6 +40,10 @@ jobs:
       smoke: ${{ steps.prepare.outputs.smoke }}
       version_args: ${{ steps.prepare.outputs.version_args }}
       program: ${{ steps.prepare.outputs.program }}
+      deb_program: ${{ steps.prepare.outputs.deb_program }}
+      command_file: ${{ steps.prepare.outputs.command_file }}
+      command_program: ${{ steps.prepare.outputs.command_program }}
+      apple_team: ${{ steps.prepare.outputs.apple_team }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -187,6 +191,10 @@ jobs:
       SHA256: ${{ fromJSON(needs.static.outputs.digests)[matrix.platform] }}
       PROGRAM: ${{ needs.prepare.outputs.program }}
       VERSION_ARGS: ${{ needs.prepare.outputs.version_args }}
+      DEB_PROGRAM: ${{ needs.prepare.outputs.deb_program }}
+      COMMAND_FILE: ${{ needs.prepare.outputs.command_file }}
+      COMMAND_PROGRAM: ${{ needs.prepare.outputs.command_program }}
+      APPLE_TEAM: ${{ needs.prepare.outputs.apple_team }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

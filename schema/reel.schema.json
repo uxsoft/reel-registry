@@ -43,6 +43,23 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "deb": {
+          "description": "For a recipe that downloads a .deb with format: raw. The reel helper (0.2.0 or newer) unpacks the package into deb/ and replaces the saved file with a link to the program, so the other paths here start with deb/.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "program"],
+          "properties": {
+            "file": {
+              "description": "The name mise saves the .deb under: files[].name in the recipe.",
+              "type": "string",
+              "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9._-]+$"
+            },
+            "program": {
+              "description": "Path in the package of the program, without the leading slash.",
+              "allOf": [{ "$ref": "#/$defs/install_path" }]
+            }
+          }
+        },
         "desktop": { "$ref": "#/$defs/desktop" },
         "icons": {
           "type": "array",
@@ -63,6 +80,22 @@
         "app": {
           "description": "Path in the install dir of the .app bundle.",
           "allOf": [{ "$ref": "#/$defs/install_path" }, { "pattern": "\\.app$" }]
+        },
+        "command": {
+          "description": "For an app that can't be started through a link. The recipe's src is the .app itself, and the reel helper (0.2.0 or newer) replaces mise's link with a script that starts the program.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "program"],
+          "properties": {
+            "file": {
+              "description": "Path in the install dir of mise's link: files[].link in the recipe. It must be outside the .app.",
+              "allOf": [{ "$ref": "#/$defs/install_path" }, { "not": { "pattern": "\\.app/" } }]
+            },
+            "program": {
+              "description": "Path in the install dir of the program in the .app.",
+              "allOf": [{ "$ref": "#/$defs/install_path" }, { "pattern": "\\.app/Contents/MacOS/" }]
+            }
+          }
         }
       }
     }

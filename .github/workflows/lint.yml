@@ -40,7 +40,7 @@ jobs:
         run: conftest verify --policy policy
       - name: Policies (aqua + reel aliases + allow-list)
         run: conftest test --policy policy --all-namespaces --combine registry.yaml pkgs/*/*/registry.yaml pkgs/*/*/pkg.yaml
-      - name: Unit tests of the watcher, builds, the scan, approvals and yanks
+      - name: Unit tests of the watcher, vendor releases, builds, the scan, approvals and yanks
         run: python3 -m unittest discover -s scripts/tests
 
   schema:
@@ -63,7 +63,7 @@ jobs:
           done
 
   reel-toml:
-    name: JSON Schemas (reel.toml, candidates, builds, scans)
+    name: JSON Schemas (reel.toml, vendor.toml, candidates, builds, scans)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -80,7 +80,7 @@ jobs:
         run: |
           shopt -s globstar nullglob
           pipx run check-jsonschema==0.40.0 --schemafile schema/candidate.schema.json \
-            schema/tests/candidate.json candidates/**/*.json
+            schema/tests/candidate*.json candidates/**/*.json
       - name: Validate scans/**/*.json and the build.json sample
         run: |
           shopt -s globstar nullglob

@@ -24,13 +24,10 @@ ATTEMPTS = 5
 def find(root, app, version):
     """(recipe path, package, tag) for what the maintainer typed."""
     for path, pkg in registry.recipes(root):
-        package = f"{pkg['repo_owner']}/{pkg['repo_name']}"
+        package = allowlist.package_name(pkg)
         if app.lower() not in (package.lower(), *(a["name"].lower() for a in pkg.get("aliases") or [])):
             continue
-        tags = allowlist.approved(pkg)
-        for o in pkg.get("version_overrides") or []:
-            if o.get("version_constraint", "").startswith("Version in"):
-                tags += allowlist.approved(o)
+        tags = allowlist.all_approved(pkg)
         matches = [t for t in tags if version in (t, allowlist.version_of(pkg, t))]
         if len(set(matches)) != 1:
             raise ScanError(f"{package} {version} is not approved. Approved: {', '.join(tags) or 'nothing'}")
@@ -41,7 +38,7 @@ def find(root, app, version):
 def yank(root, app, version, reason, by, now):
     """Edits the files under root and returns (package, tag, changed paths)."""
     path, pkg, tag = find(root, app, version)
-    package, number = f"{pkg['repo_owner']}/{pkg['repo_name']}", allowlist.version_of(pkg, tag)
+    package, number = allowlist.package_name(pkg), allowlist.version_of(pkg, tag)
     path.write_text(allowlist.yank(path.read_text(), tag))
     record_path = root / allowlist.scan_path(package, number)
     if record_path.exists():

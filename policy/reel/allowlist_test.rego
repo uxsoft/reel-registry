@@ -41,6 +41,17 @@ test_reel_gate_bad_constraint if {
 	}
 }
 
+# Each tag with its own values for the recipe's vars.
+test_reel_gate_empty_next_to_an_entry_that_approves if {
+	entry := {"version_constraint": `Version in ["app-1.0.0"]`, "vars": [{"name": "build", "default": "x"}]}
+	result := deny with input as [reel_gate_pkg(`Version in []`, [entry, reel_catch_all_entry])]
+	count(result) == 0
+	every bad in ["Version in []", `semver(">= 1")`, "true"] {
+		vos := [object.union(entry, {"version_constraint": bad}), reel_catch_all_entry]
+		count(reel_gate_messages(`Version in []`, vos, "must be the allow-list form")) == 1
+	}
+}
+
 test_reel_gate_missing_catch_all if {
 	count(reel_gate_messages(reel_ok_constraint, [], "catch-all")) == 1
 }

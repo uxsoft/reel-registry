@@ -12,6 +12,13 @@
     "alias": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
     "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][0-9A-Za-z.+-]+)?$" },
     "tag": { "type": "string", "pattern": "^[0-9A-Za-z._/+-]+$" },
+    "vars": {
+      "description": "Values for the recipe's template variables in this version.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+      "additionalProperties": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,100}$" }
+    },
     "verdict": {
       "description": "unscanned: approved before this pipeline existed, and the record only holds the yank.",
       "enum": ["passed", "blocked", "unscanned"]
@@ -40,10 +47,12 @@
         "properties": {
           "platform": { "enum": ["linux/amd64", "linux/arm64", "darwin/arm64"] },
           "name": { "type": "string", "minLength": 1 },
-          "url": { "type": "string", "pattern": "^https://github\\.com/" },
+          "url": { "type": "string", "pattern": "^https://" },
           "sha256": { "description": "Null when the archive could not be fetched.", "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/sha256" }] },
-          "source": { "enum": ["upstream", "gap-build"] }
-        }
+          "source": { "description": "vendor: from the vendor's own server, with the checksums in this registry's release.", "enum": ["upstream", "gap-build", "vendor"] }
+        },
+        "if": { "properties": { "source": { "enum": ["upstream", "gap-build"] } } },
+        "then": { "properties": { "url": { "pattern": "^https://github\\.com/" } } }
       }
     },
     "checks": {

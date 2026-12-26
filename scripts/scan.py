@@ -20,6 +20,7 @@ import os
 import pathlib
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -27,8 +28,10 @@ import tempfile
 import time
 import tomllib
 import urllib.parse
+import zipfile
 
 import allowlist
+import vendor
 import watch
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -46,6 +49,8 @@ MAX_FILES = 200_000
 MAX_FINDINGS = 40
 GAP_WAIT = 90 * 60
 GAP_POLL = 30
+VT_LIMIT = 600 * 1024**2  # VirusTotal takes at most 650 MB
+CLOSED_SOURCE = "the vendor doesn't publish the source"
 
 SMOKE = {
     "linux/amd64": [("ubuntu-24.04", "ubuntu:22.04"), ("ubuntu-24.04", "archlinux:latest")],
@@ -106,7 +111,7 @@ def attempt(check_id, function, *args):
     try:
         return function(check_id, *args)
     except Exception as e:  # noqa: BLE001: fail closed
-        reason = str(e) if isinstance(e, ScanError) else f"{type(e).__name__}: {e}"
+        reason = str(e) if isinstance(e, (ScanError, watch.WatchError)) else f"{type(e).__name__}: {e}"
         status = "fail" if is_blocking(check_id) else "warn"
         return result(check_id, status, reason)
 
@@ -154,14 +159,15 @@ def render(template, values):
         value = values[name]
         return value.removeprefix("v") if function else value
 
-    out = re.sub(r"\{\{\s*(trimV\s+)?\.([A-Za-z]+)\s*\}\}", replace, template)
+    out = re.sub(r"\{\{\s*(trimV\s+)?\.((?:Vars\.)?[A-Za-z_]+)\s*\}\}", replace, template)
     if "{{" in out:
         raise ScanError(f"unsupported template {template!r}")
     return out
 
 
-def resolve_archive(pkg, tag, target):
-    """What aqua downloads for a target: the recipe with the target's override applied."""
+def resolve_archive(pkg, tag, target, variables=None):
+    """What aqua downloads for a target: the recipe with the target's override applied.
+    variables: values for the recipe's vars, which differ per version."""
     override = watch.override_for(pkg, target)
     merged = {**pkg, **override}
     replacements = {**(pkg.get("replacements") or {}), **(override.get("replacements") or {})}
@@ -176,6 +182,8 @@ def resolve_archive(pkg, tag, target):
         "Arch": replacements.get(goarch, goarch),
         "Format": merged.get("format", "raw"),
     }
+    values |= {f"Vars.{v['name']}": str(v.get("default", "")) for v in pkg.get("vars") or []}
+    values |= {f"Vars.{name}": value for name, value in (variables or {}).items()}
     package = f"{pkg['repo_owner']}/{pkg['repo_name']}"
     if merged["type"] == "github_release":
         name = render(merged["asset"], values)
@@ -229,8 +237,11 @@ def load_candidate(path, root=ROOT):
     if not recipe.is_file():
         raise ScanError(f"no recipe for {c['package']}")
     pkg = allowlist.package_of(allowlist.parse(recipe.read_text()))
-    if f"{pkg['repo_owner']}/{pkg['repo_name']}" != c["package"]:
+    if allowlist.package_name(pkg) != c["package"]:
         raise ScanError("the recipe is for another package")
+    source = watch.parse_recipe(pkg, {}, REPO).repo
+    if ("vendor" in c) != (vendor.read_vendor(recipe.parent) is not None) or ("vendor" in c) != (source != c["package"]):
+        raise ScanError("only a recipe with a vendor.toml has files from its vendor, and its releases are in this registry")
     version = watch.parse_version(c["tag"], pkg.get("version_prefix") or "")
     if version is None or version.text != c["new_version"]:
         raise ScanError("the candidate's tag and version don't match")
@@ -238,7 +249,7 @@ def load_candidate(path, root=ROOT):
         raise ScanError("invalid commit")
     if sorted(c["gap_platforms"]) != sorted(watch.gap_platforms(pkg, REPO)):
         raise ScanError("gap_platforms doesn't match the recipe")
-    base = f"https://github.com/{c['package']}/releases/download/"
+    base = f"https://github.com/{source}/releases/download/"
     if not all(a["url"].startswith(base) for a in c["assets"]):
         raise ScanError("an asset isn't from the upstream repository")
     return c, pkg, hashlib.sha256(raw).hexdigest()
@@ -251,9 +262,11 @@ def digest_of(asset):
 
 def make_plan(candidate, pkg, candidate_sha256):
     assets = {a["name"]: a for a in candidate["assets"]}
+    from_vendor = candidate.get("vendor") or {"vars": {}, "files": []}
+    vendor_files = {f["platform"]: f for f in from_vendor["files"]}
     archives, gap_tags = [], set()
     for target in watch.supported_targets(pkg):
-        a = resolve_archive(pkg, candidate["tag"], target)
+        a = resolve_archive(pkg, candidate["tag"], target, from_vendor["vars"])
         a |= {"source": "upstream", "sha256": None, "checksum_url": None, "error": None}
         gap = gap_release_tag(a["url"])
         if gap:
@@ -261,6 +274,14 @@ def make_plan(candidate, pkg, candidate_sha256):
             a["source"] = "gap-build"
             if a["checksum_name"]:
                 a["checksum_url"] = a["url"].rsplit("/", 1)[0] + "/" + a["checksum_name"]
+        elif "vendor" in candidate:
+            # The address comes from the reviewed recipe. The candidate only has to agree.
+            a["source"] = "vendor"
+            file, checksum = vendor_files.get(target), assets.get("SHA256SUMS")
+            if file is None or file["url"] != a["url"]:
+                a["error"] = f"the recipe expects {a['url']}, but the vendor has {file and file['url']}"
+            else:
+                a["sha256"], a["checksum_url"], a["checksum_name"] = file["sha256"], checksum and checksum["url"], "SHA256SUMS"
         elif a["name"] not in assets:
             a["error"] = f"upstream didn't publish {a['name']}"
         else:
@@ -284,6 +305,7 @@ def make_plan(candidate, pkg, candidate_sha256):
         "commit": candidate["commit"],
         "candidate_sha256": candidate_sha256,
         "gap_tag": next(iter(gap_tags), None),
+        "vars": from_vendor["vars"],
         "archives": archives,
         "signatures": {n: assets[n]["url"] for n in signatures if n not in names},
     }
@@ -383,8 +405,8 @@ def run(*command, env=None, cwd=None, timeout=1800, ok=(0,)):
     return out
 
 
-def download(url, path, limit=MAX_ARCHIVE):
-    if not url.startswith("https://github.com/"):
+def download(url, path, limit=MAX_ARCHIVE, prefix="https://github.com/"):
+    if not url.startswith(prefix):
         raise ScanError(f"refusing to download {url!r}")
     run(
         "curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https", "--retry", "4", "--retry-all-errors",
@@ -415,6 +437,36 @@ def checksum_in(text, name):
     return lines[0][0].lower() if len(lines) == 1 and len(lines[0]) == 1 else None
 
 
+def extract_zip(archive, target):
+    """7-Zip refuses the links that a macOS framework is full of, where one leads through
+    another. Here links come last, so nothing is ever written through one."""
+    base, links = target.resolve(), []
+    with zipfile.ZipFile(archive) as z:
+        entries = z.infolist()
+        if len(entries) > MAX_FILES or sum(e.file_size for e in entries) > MAX_TREE:
+            raise ScanError("the archive is over the size limit when unpacked")
+        for entry in entries:
+            path = base / entry.filename
+            if entry.filename.startswith("/") or ".." in pathlib.PurePosixPath(entry.filename).parts:
+                raise ScanError(f"{entry.filename} leads out of the archive")
+            if entry.is_dir():
+                path.mkdir(parents=True, exist_ok=True)
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if stat.S_ISLNK(entry.external_attr >> 16):
+                if entry.file_size > 4096:
+                    raise ScanError(f"{entry.filename} is not a valid link")
+                links.append((path, z.read(entry).decode()))
+                continue
+            with z.open(entry) as source, open(path, "xb") as out:
+                shutil.copyfileobj(source, out, 1024**2)
+    for path, link in links:
+        path.symlink_to(link)
+    for path, link in links:
+        if link.startswith("/") or not path.resolve().is_relative_to(base):
+            raise ScanError(f"the link {path.relative_to(base)} leads out of the archive")
+
+
 def extract(archive, kind, target):
     """Unpacks without following anything out of the target folder, within size limits."""
     target.mkdir()
@@ -427,20 +479,59 @@ def extract(archive, kind, target):
                     raise ScanError("the archive is over the size limit when unpacked")
             tar.extractall(target, filter="data")
         return target
-    if kind not in ("zip", "dmg"):
+    if kind == "zip":
+        extract_zip(archive, target)
+        return target
+    if kind != "dmg":
         raise ScanError(f"unpacking {kind!r} is not supported by the scan")
     listing = run("7zz", "l", "-slt", "-ba", "--", archive).stdout
     sizes = [int(s) for s in re.findall(r"^Size = (\d+)$", listing, re.M)]
     if len(sizes) > MAX_FILES or sum(sizes) > MAX_TREE:
         raise ScanError("the archive is over the size limit when unpacked")
     run("7zz", "x", "-y", f"-o{target}", "--", archive)
-    if kind == "dmg":
-        # 7-Zip puts everything in a folder named after the volume.
-        inside = [p for p in target.iterdir() if p.is_dir() and not p.is_symlink()]
-        if len(inside) != 1:
-            raise ScanError("the disk image doesn't hold exactly one volume")
-        return inside[0]
+    # 7-Zip puts everything in a folder named after the volume.
+    inside = [p for p in target.iterdir() if p.is_dir() and not p.is_symlink()]
+    if len(inside) != 1:
+        raise ScanError("the disk image doesn't hold exactly one volume")
+    return inside[0]
+
+
+def extract_deb(archive, deb, target):
+    """What reel makes of a .deb (reel.toml's [linux.deb]): the package's files in deb/, and
+    the program under the name of the file mise saved. The package's scripts never run."""
+    target.mkdir()
+    data = target.with_name("data.tar")
+    with open(data, "wb") as f:
+        out = subprocess.run(["dpkg-deb", "--fsys-tarfile", str(archive)], stdout=f, stderr=subprocess.PIPE, timeout=1800)
+    if out.returncode:
+        raise ScanError(f"dpkg-deb failed: {out.stderr.decode(errors='replace').strip()[-250:]}")
+    extract(data, "tar", target / "deb")
+    data.unlink()
+    (target / deb["file"]).symlink_to(pathlib.Path("deb") / deb["program"])
     return target
+
+
+def command_of(package):
+    return ((read_sidecar(package) or {}).get("macos") or {}).get("command")
+
+
+def programs(plan, a):
+    """The programs users start. With [macos.command], the recipe names the whole .app instead."""
+    command = command_of(plan["package"]) if a["platform"].startswith("darwin/") else None
+    return [command["program"]] if command else a["files"]
+
+
+def deb_of(package):
+    return ((read_sidecar(package) or {}).get("linux") or {}).get("deb")
+
+
+def unpack(plan, a, path, target):
+    deb = deb_of(plan["package"])
+    if deb and a["platform"].startswith("linux/"):
+        if a["format"] != "raw" or a["files"] != [deb["file"]]:
+            raise ScanError("the recipe must save the .deb as it is, under the name in reel.toml's [linux.deb]")
+        return extract_deb(path, deb, target)
+    return extract(path, a["format"], target)
 
 
 def inside(root, relative, kind="file"):
@@ -458,7 +549,8 @@ def fetch_archive(a, work):
         raise ScanError(a["error"])
     work.mkdir(parents=True)
     path = work / "archive"
-    download(a["url"], path)
+    # A vendor file's address is the recipe's, and its sha256 is known already.
+    download(a["url"], path, prefix="https://" if a["source"] == "vendor" and a["sha256"] else "https://github.com/")
     digest = sha256_file(path)
     if a["sha256"] and digest != a["sha256"]:
         raise ScanError(f"sha256 {digest} differs from the recorded {a['sha256']}")
@@ -476,7 +568,7 @@ def check_checksum(check_id, a, digest):
         raise ScanError(f"{a['checksum_name']} doesn't list {a['name']}")
     if listed != digest:
         raise ScanError(f"{a['checksum_name']} says {listed}, but the file is {digest}")
-    return result(check_id, "pass", f"sha256 {digest} matches {a['checksum_name']}" + (" and GitHub's digest" if a["sha256"] else ""))
+    return result(check_id, "pass", f"sha256 {digest} matches {a['checksum_name']}" + (" and GitHub's digest" if a["sha256"] and a["source"] != "vendor" else ""))
 
 
 def has_attestation(gh, repo, digest):
@@ -494,12 +586,29 @@ def keyless(bundle):
     return bool(material.get("certificate") or material.get("x509CertificateChain") or doc.get("cert"))
 
 
+def vendor_provenance(check_id, a, plan, digest):
+    """The vendor's signed apt index must still give this sha256. It may list only the newest
+    version, so a missing one is no failure: vendor.py checked it when it came out."""
+    if a["platform"] != vendor.LINUX:
+        return result(check_id, "warn", "the vendor publishes no checksum. The smoke test checks Apple's signature.")
+    source = vendor.read_vendor(ROOT / "pkgs" / plan["package"])
+    listed = vendor.apt_files(source).get(plan["version"])
+    if listed is None:
+        return result(check_id, "warn", "the vendor's signed apt index doesn't list this version any more")
+    if (listed["url"], listed["sha256"]) != (a["url"], digest):
+        raise ScanError(f"the vendor's signed apt index now has {listed['sha256']} at {listed['url']}")
+    return result(check_id, "pass", f"listed in the vendor's apt index, signed by {source.apt['fingerprint']}", tool="gpg")
+
+
 def check_provenance(check_id, gh, a, plan, path, digest):
     """Verifies every signature that is published. Not having one is fine for upstream files,
     but not for our own builds."""
     if a["source"] == "gap-build":
         run("gh", "attestation", "verify", path, "--repo", REPO, "--signer-workflow", f"{REPO}/.github/workflows/build.yml")
         return result(check_id, "pass", "attested by this registry's build.yml", tool="gh attestation verify")
+
+    if a["source"] == "vendor":
+        return vendor_provenance(check_id, a, plan, digest)
 
     package, verified, unknown = plan["package"], [], []
     if has_attestation(gh, package, digest):
@@ -657,13 +766,13 @@ def version_args(sidecar):
 
 def check_files(check_id, plan, a, tree, folder):
     """The program, and every file reel.toml points at, are in the archive."""
-    for relative in a["files"]:
+    goos, goarch = a["platform"].split("/")
+    for relative in programs(plan, a):
         inside(tree, relative)
     package_dir = ROOT / "pkgs" / plan["package"]
     sidecar = read_sidecar(plan["package"])
     if sidecar is None:
         return result(check_id, "pass", "the program is in the archive, and there is no reel.toml")
-    goos, goarch = a["platform"].split("/")
     values = {
         "version": plan["version"],
         "arch": {"amd64": "x86_64", "arm64": "aarch64"}[goarch],
@@ -676,7 +785,10 @@ def check_files(check_id, plan, a, tree, folder):
     if goos == "darwin":
         if "macos" not in sidecar:
             return result(check_id, "warn", "reel.toml has no [macos] section")
-        inside(tree, fill(sidecar["macos"]["app"]) + "/Contents/Info.plist")
+        app = fill(sidecar["macos"]["app"])
+        inside(tree, app + "/Contents/Info.plist")
+        if "command" in sidecar["macos"] and a["files"] != [app]:
+            raise ScanError("with [macos.command] in reel.toml, src in the recipe must be the .app")
         return result(check_id, "pass", "the program and the .app are in the archive")
 
     linux = sidecar.get("linux") or {}
@@ -718,7 +830,7 @@ def scan_static(plan, gh, work, inject_eicar=False):
         results.append(attempt(f"checksum:{platform}", check_checksum, a, digests[platform]))
         results.append(attempt(f"provenance:{platform}", check_provenance, gh, a, plan, path, digests[platform]))
         try:
-            tree = extract(path, a["format"], folder / "tree")
+            tree = unpack(plan, a, path, folder / "tree")
         except Exception as e:  # noqa: BLE001
             results.append(result(f"files:{platform}", "fail", f"unpacking failed: {e}"))
             continue
@@ -865,6 +977,32 @@ def check_virustotal(check_id, vt, files):
     return result(check_id, "pass", f"no detections by {min(counts)}+ engines, {len(files)} file(s)", tool="VirusTotal")
 
 
+def split(tree, folder, limit=VT_LIMIT):
+    """The files of an archive that is too big for VirusTotal, as several zips. The same files
+    always give the same zips, so that VirusTotal knows them when a scan runs again."""
+    groups, room = [], 0
+    for path in sorted(p for p in tree.rglob("*") if p.is_file() and not p.is_symlink()):
+        size = path.stat().st_size
+        if size > room:
+            groups.append([])
+            room = limit
+        groups[-1].append(path)
+        room -= size
+    parts = []
+    for n, group in enumerate(groups):
+        part = folder / f"part{n}"
+        with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+            for path in group:
+                info = zipfile.ZipInfo(path.relative_to(tree).as_posix())
+                info.compress_type = zipfile.ZIP_DEFLATED
+                with open(path, "rb") as source, z.open(info, "w", force_zip64=True) as target:
+                    shutil.copyfileobj(source, target, 1024**2)
+        if part.stat().st_size > limit:
+            raise ScanError(f"{group[0].name} is too big for VirusTotal")
+        parts.append(part)
+    return parts
+
+
 def scan_virustotal(plan, vt, work):
     results = []
     for i, a in enumerate(plan["archives"]):
@@ -873,9 +1011,12 @@ def scan_virustotal(plan, vt, work):
 
         def check(check_id, a=a, folder=work / str(i)):
             path, digest = fetch_archive(a, folder)
-            tree = extract(path, a["format"], folder / "tree")
+            tree = unpack(plan, a, path, folder / "tree")
             files = [(a["name"], path, digest)]
-            for n, relative in enumerate(a["files"]):
+            if path.stat().st_size > VT_LIMIT:
+                parts = split(tree, folder)
+                files = [(f"{a['name']}, files {n} of {len(parts)}", p, sha256_file(p)) for n, p in enumerate(parts, 1)]
+            for n, relative in enumerate(programs(plan, a)):
                 program = folder / f"program{n}"
                 shutil.copyfile(inside(tree, relative), program)
                 files.append((relative, program, sha256_file(program)))
@@ -976,6 +1117,8 @@ def check_scorecard(check_id, plan):
 
 
 def scan_source(plan, work):
+    if any(a["source"] == "vendor" for a in plan["archives"]):
+        return [result(i, "warn", CLOSED_SOURCE) for i in ADVISORY]
     results = []
     locks = []
     try:
@@ -1040,6 +1183,7 @@ def make_record(plan, checks, digests, run_info, now):
         "alias": plan["alias"],
         "version": plan["version"],
         "tag": plan["tag"],
+        **({"vars": plan["vars"]} if plan["vars"] else {}),
         "verdict": verdict,
         "commit": plan["commit"],
         "scanned_at": now,
@@ -1103,12 +1247,19 @@ def command_prepare(path, registry_dir):
 
     # The registry as it will be after the approval, for the smoke test.
     recipe = ROOT / "pkgs" / plan["package"] / "registry.yaml"
-    recipe.write_text(allowlist.add(recipe.read_text(), plan["tag"]))
+    recipe.write_text(allowlist.add(recipe.read_text(), plan["tag"], plan["vars"]))
     run("argd", "generate-registry", cwd=ROOT)
     pathlib.Path(registry_dir).mkdir(parents=True)
     shutil.copyfile(ROOT / "registry.yaml", pathlib.Path(registry_dir) / "registry.yaml")
     args = " ".join(version_args(read_sidecar(plan["package"])))
-    output(plan=plan, results=results, smoke=smoke_legs(plan), version_args=args, program=plan["archives"][0]["program"])
+    source = vendor.read_vendor(recipe.parent)
+    command = command_of(plan["package"]) or {}
+    output(
+        plan=plan, results=results, smoke=smoke_legs(plan), version_args=args, program=plan["archives"][0]["program"],
+        deb_program=(deb_of(plan["package"]) or {}).get("program", ""),
+        command_file=command.get("file", ""), command_program=command.get("program", ""),
+        apple_team=source.macos["team_id"] if source else "",
+    )  # fmt: skip
 
 
 def with_work(function, *args, **kwargs):

@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "package": "acme.example/app",
+  "alias": "app",
+  "version": "1.10.0",
+  "tag": "app-1.10.0",
+  "vars": {
+    "macos_build": "2222222222222222222222222222222222222222"
+  },
+  "verdict": "passed",
+  "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "scanned_at": "2026-12-01T00:00:00Z",
+  "run": {
+    "id": 1,
+    "attempt": 1,
+    "url": "https://github.com/uxsoft/reel-registry/actions/runs/1",
+    "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+    "candidate_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "archives": [
+    {
+      "platform": "linux/amd64",
+      "name": "app_1.10.0_amd64.deb",
+      "url": "https://vendor.example/apt/pool/main/a/app/app_1.10.0_amd64.deb",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "source": "vendor"
+    },
+    {
+      "platform": "darwin/arm64",
+      "name": "App-2222222222222222222222222222222222222222.zip",
+      "url": "https://vendor.example/mac/1.10.0/App-2222222222222222222222222222222222222222.zip",
+      "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+      "source": "vendor"
+    }
+  ],
+  "checks": [
+    {
+      "id": "checksum:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "provenance:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "clamav:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "yara:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "files:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "virustotal:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "checksum:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "provenance:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "clamav:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "yara:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "files:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "virustotal:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/amd64:ubuntu:22.04",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/amd64:archlinux:latest",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "smoke:darwin/arm64:macos-15",
+      "status": "pass",
+      "blocking": true,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "osv",
+      "status": "pass",
+      "blocking": false,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "cargo-audit",
+      "status": "pass",
+      "blocking": false,
+      "summary": "ok",
+      "findings": []
+    },
+    {
+      "id": "scorecard",
+      "status": "pass",
+      "blocking": false,
+      "summary": "ok",
+      "findings": []
+    }
+  ]
+}

@@ -26,6 +26,7 @@ import urllib.parse
 import allowlist
 import registry
 import scan
+import vendor
 import watch
 from scan import REPO, ScanError
 
@@ -95,6 +96,8 @@ def check_candidate(raw, record):
     for ours, theirs in (("package", "package"), ("version", "new_version"), ("tag", "tag"), ("commit", "commit")):
         if record[ours] != candidate[theirs]:
             raise ScanError(f"the record and the candidate disagree on {ours}")
+    if (record.get("vars") or {}) != (candidate.get("vendor") or {}).get("vars", {}):
+        raise ScanError("the record and the candidate disagree on the template variables")
 
 
 # --- did it pass, and does that still hold? -------------------------------------------
@@ -108,7 +111,7 @@ def judge(record, pkg):
     if sorted(archives) != sorted(targets) or len(record["archives"]) != len(targets):
         raise ScanError("the record doesn't cover the recipe's platforms, start the scan again")
     for target in targets:
-        expected = scan.resolve_archive(pkg, record["tag"], target)["url"]
+        expected = scan.resolve_archive(pkg, record["tag"], target, record.get("vars"))["url"]
         if urllib.parse.unquote(archives[target]["url"]) != urllib.parse.unquote(expected):
             raise ScanError(f"the recipe changed since the scan ({target}), start the scan again")
     expected = scan.expected_checks({"gap_tag": bool(gaps), "archives": [{"platform": t} for t in targets]})
@@ -132,6 +135,8 @@ def lint_blocker(gh, head_sha, sleep=time.sleep):
 def changed_since(gh, record):
     """Blockers for files that aren't the scanned ones any more. A release can be edited."""
     problems = []
+    if all(a["source"] == "vendor" for a in record["archives"]):
+        return [scan.result("unchanged", "fail", p) for p in changed_vendor_release(gh, record)]
     if watch.resolve_commit(gh, record["package"], record["tag"]) != record["commit"]:
         problems.append("upstream moved the tag since the scan")
     releases = {}
@@ -156,6 +161,20 @@ def changed_since(gh, record):
         if digests != {a["platform"]: a["sha256"] for a in record["archives"] if a["source"] == "gap-build"}:
             problems.append("build.json changed since the scan")
     return [scan.result("unchanged", "fail", p) for p in problems]
+
+
+def changed_vendor_release(gh, record):
+    """The vendor's files aren't on GitHub, but the checksums that mise compares them with are.
+    They must be the scanned ones. If the vendor replaces a file, the install fails."""
+    if watch.resolve_commit(gh, REPO, record["tag"]) != record["commit"]:
+        return [f"the tag {record['tag']} was moved since the scan"]
+    release = gh.get(f"/repos/{REPO}/releases/tags/{urllib.parse.quote(record['tag'], safe='')}", ok_missing=True)
+    asset = next((x for x in (release or {}).get("assets", []) if x["name"] == "SHA256SUMS"), None)
+    if asset is None:
+        return ["SHA256SUMS is gone from its release"]
+    if scan.digest_of(asset) != hashlib.sha256(vendor.sums(record["archives"]).encode()).hexdigest():
+        return ["SHA256SUMS doesn't hold exactly the scanned files"]
+    return []
 
 
 def scan_again(gh, run_info, blockers, sleep=time.sleep):
@@ -248,7 +267,7 @@ class Publisher:
             registry.git(self.root, "worktree", "add", "-q", "--detach", tree, base)
             try:
                 recipe = tree / "pkgs" / package / "registry.yaml"
-                recipe.write_text(allowlist.add(recipe.read_text(), record["tag"]))
+                recipe.write_text(allowlist.add(recipe.read_text(), record["tag"], record.get("vars")))
                 registry.write_json(tree / allowlist.scan_path(package, version), record)
                 (tree / candidate).parent.mkdir(parents=True, exist_ok=True)
                 (tree / candidate).write_text(self.read(head, candidate))

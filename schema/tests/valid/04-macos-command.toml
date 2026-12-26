@@ -1,0 +1,8 @@
+app_id = "app"
+
+[macos]
+app = "App.app"
+
+[macos.command]
+file = "bin/app"
+program = "App.app/Contents/MacOS/App"
