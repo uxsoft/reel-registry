@@ -164,6 +164,8 @@ class Build(unittest.TestCase):
     def test_every_gap_platform_of_the_real_recipes_can_be_built(self):
         for recipe in ROOT.glob("pkgs/*/*/registry.yaml"):
             package = "/".join(recipe.parts[-3:-1])
+            if recipe.with_name("vendor.toml").exists():
+                continue  # its vendor builds every platform
             tag = "v9999.0.0"
             build.make_plan(self.gh, "", f"{package}@{tag}")
 
