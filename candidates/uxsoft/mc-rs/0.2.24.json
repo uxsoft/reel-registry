@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "package": "uxsoft/mc-rs",
+  "alias": "mc-rs",
+  "old_version": "0.2.17",
+  "new_version": "0.2.24",
+  "tag": "v0.2.24",
+  "commit": "ab381f980fc0cf3381fc779f7b1e5f6fa94f848c",
+  "prerelease": false,
+  "release_url": "https://github.com/uxsoft/mc-rs/releases/tag/v0.2.24",
+  "published_at": "2026-12-26T15:47:55Z",
+  "gap_platforms": [],
+  "skipped_versions": [],
+  "assets": [
+    {
+      "name": "mc-rs-aarch64-apple-darwin-v0.2.24.tgz",
+      "size": 10452789,
+      "digest": "sha256:5931b24d423e738a676ed177c3339903f6d2ee89a7556156f0dedbf236c8fcb1",
+      "url": "https://github.com/uxsoft/mc-rs/releases/download/v0.2.24/mc-rs-aarch64-apple-darwin-v0.2.24.tgz"
+    },
+    {
+      "name": "mc-rs-aarch64-apple-darwin-v0.2.24.tgz.sha256",
+      "size": 105,
+      "digest": "sha256:706e27575be574b66daad2b554b5272a8135967df1ba70d4bb3b86e29a5778b7",
+      "url": "https://github.com/uxsoft/mc-rs/releases/download/v0.2.24/mc-rs-aarch64-apple-darwin-v0.2.24.tgz.sha256"
+    },
+    {
+      "name": "mc-rs-aarch64-unknown-linux-gnu-v0.2.24.tgz",
+      "size": 11757191,
+      "digest": "sha256:1ad741b413d3039b6deceebed6afef09a3afbefef2477de96f769a971ac07413",
+      "url": "https://github.com/uxsoft/mc-rs/releases/download/v0.2.24/mc-rs-aarch64-unknown-linux-gnu-v0.2.24.tgz"
+    },
+    {
+      "name": "mc-rs-aarch64-unknown-linux-gnu-v0.2.24.tgz.sha256",
+      "size": 110,
+      "digest": "sha256:9624fc3a0ca61a50ae219e460ffd7215d50d54874d6089b6796e46f08d416ce8",
+      "url": "https://github.com/uxsoft/mc-rs/releases/download/v0.2.24/mc-rs-aarch64-unknown-linux-gnu-v0.2.24.tgz.sha256"
+    },
+    {
+      "name": "mc-rs-x86_64-pc-windows-msvc-v0.2.24.zip",
+      "size": 8693209,
+      "digest": "sha256:22b29dbe4b02e91f8572c526d74278ca05016ff2b8b0dff01ff8710f98e1e3af",
+      "url": "https://github.com/uxsoft/mc-rs/releases/download/v0.2.24/mc-rs-x86_64-pc-windows-msvc-v0.2.24.zip"
+    },
+    {
+      "name": "mc-rs-x86_64-pc-windows-msvc-v0.2.24.zip.sha256",
+      "size": 108,
+      "digest": "sha256:8807b23e30f7bd1763bdeb1dcad1cb3b6bb1bd8eb0d02feee841a18cd4384606",
+      "url": "https://github.com/uxsoft/mc-rs/releases/download/v0.2.24/mc-rs-x86_64-pc-windows-msvc-v0.2.24.zip.sha256"
+    },
+    {
+      "name": "mc-rs-x86_64-unknown-linux-gnu-v0.2.24.tgz",
+      "size": 11404630,
+      "digest": "sha256:8958956be96080bf598ec063e70e0491618d857e9b957ed962aea3afbd114f90",
+      "url": "https://github.com/uxsoft/mc-rs/releases/download/v0.2.24/mc-rs-x86_64-unknown-linux-gnu-v0.2.24.tgz"
+    },
+    {
+      "name": "mc-rs-x86_64-unknown-linux-gnu-v0.2.24.tgz.sha256",
+      "size": 109,
+      "digest": "sha256:f1bd4bd6e8d2a48696c7dab9f695853886b6cd57fc7bfb32f0103e66b72fd1f1",
+      "url": "https://github.com/uxsoft/mc-rs/releases/download/v0.2.24/mc-rs-x86_64-unknown-linux-gnu-v0.2.24.tgz.sha256"
+    }
+  ]
+}
