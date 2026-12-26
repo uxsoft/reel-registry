@@ -48,6 +48,10 @@ packages:
         vars:
           - name: macos_build
             default: "0000000000000000000000000000000000000000"
+      - version_constraint: Version in ["claude-desktop-20.3155.1"]
+        vars:
+          - name: macos_build
+            default: "36341367c8cb1f07dc05a61b28902830e86018f4"
       # No no_asset here: mise checks no_asset first and would print "no asset released"
       # instead of this message. error_message alone makes the install fail.
       - version_constraint: "true"
