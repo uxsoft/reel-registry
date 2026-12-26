@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "package": "bambulab.com/bambu-studio",
+  "alias": "bambu-studio",
+  "old_version": "02.09.02.62",
+  "new_version": "02.09.02.65",
+  "tag": "bambu-studio-02.09.02.65",
+  "commit": "b9a55374ab3c18419bebc848a14a9ceb1ba4ca29",
+  "prerelease": false,
+  "release_url": "https://github.com/uxsoft/reel-registry/releases/tag/bambu-studio-02.09.02.65",
+  "published_at": "2026-12-26T19:16:36Z",
+  "gap_platforms": [],
+  "skipped_versions": [],
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "size": 238,
+      "digest": "sha256:99ff6d022fe59aa8766ffe3e170352f221a2b5ff146b700b0eb2027a79d4a936",
+      "url": "https://github.com/uxsoft/reel-registry/releases/download/bambu-studio-02.09.02.65/SHA256SUMS"
+    },
+    {
+      "name": "vendor.json",
+      "size": 998,
+      "digest": "sha256:ecc964dde37a3d954059bcbf597530ad3551d8abbbbfc92cae2ebd6036d244b7",
+      "url": "https://github.com/uxsoft/reel-registry/releases/download/bambu-studio-02.09.02.65/vendor.json"
+    }
+  ],
+  "vendor": {
+    "vars": {
+      "linux_file": "BambuStudio_ubuntu24.04-v02.09.02.65-20261208142859.AppImage",
+      "macos_file": "Bambu_Studio_v02.09.02.65-20261207204539.dmg"
+    },
+    "files": [
+      {
+        "platform": "linux/amd64",
+        "name": "BambuStudio_ubuntu24.04-v02.09.02.65-20261208142859.AppImage",
+        "url": "https://github.com/bambulab/BambuStudio/releases/download/v02.09.02.65/BambuStudio_ubuntu24.04-v02.09.02.65-20261208142859.AppImage",
+        "sha256": "7a94fed5e851157dd6ec18877a7657dd6d6407284c592736d3144555ed5bc04c",
+        "size": 188738040
+      },
+      {
+        "platform": "darwin/arm64",
+        "name": "Bambu_Studio_v02.09.02.65-20261207204539.dmg",
+        "url": "https://github.com/bambulab/BambuStudio/releases/download/v02.09.02.65/Bambu_Studio_v02.09.02.65-20261207204539.dmg",
+        "sha256": "9e7b79a3f78fa1513fc9521db5f8d38b8d96140660b318cdfe978df53e02f1c8",
+        "size": 255390572
+      }
+    ]
+  }
+}
