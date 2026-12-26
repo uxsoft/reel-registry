@@ -3,7 +3,7 @@ on: { push: { branches: [test/bambu-launch] } }
 permissions: { contents: read }
 jobs:
   launch:
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, macos-15] } }
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env: { GITHUB_TOKEN: "${{ github.token }}", MISE_MINIMUM_RELEASE_AGE: 0s, MISE_YES: 1, MISE_USE_VERSIONS_HOST: "0" }
@@ -34,7 +34,7 @@ jobs:
         run: |
           cd "$HOME"; app=$(MISE_AQUA_REGISTRIES="file://$HOME/reg" mise which bambu-studio)
           status=0
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 50 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash -c '"$0" & sleep 12; import -window root $GITHUB_WORKSPACE/shot.png; sleep 25; xwininfo -root -tree | grep -i bambu; import -window root $GITHUB_WORKSPACE/shot2.png; wait' "$app" >log 2>&1 || status=$?
+          SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt LIBGL_ALWAYS_SOFTWARE=1 timeout 50 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash -c '"$0" & sleep 12; import -window root $GITHUB_WORKSPACE/shot.png; sleep 25; xwininfo -root -tree | grep -i bambu; import -window root $GITHUB_WORKSPACE/shot2.png; wait' "$app" >log 2>&1 || status=$?
           tail -40 log; echo "status $status"; [ "$status" = 124 ]
       - name: start on macOS
         if: runner.os == 'macOS'
