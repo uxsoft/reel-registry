@@ -94,10 +94,10 @@ jobs:
           aqua_version: v2.66.7
         env:
           AQUA_GITHUB_TOKEN: ${{ github.token }}
-      - name: Install ClamAV and desktop-file-validate
+      - name: Install ClamAV, desktop-file-validate and unsquashfs
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends clamav clamav-freshclam desktop-file-utils
+          sudo apt-get install -y -q --no-install-recommends clamav clamav-freshclam desktop-file-utils squashfs-tools
           sudo systemctl stop clamav-freshclam || true
           for i in 1 2 3; do sudo freshclam && break; if [ "$i" = 3 ]; then exit 1; fi; sleep 60; done
       - name: Install YARA-X and the YARA Forge rules
@@ -137,6 +137,7 @@ jobs:
           aqua_version: v2.66.7
         env:
           AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends squashfs-tools # AppImages
       - name: Look up or upload every archive and program
         id: scan
         run: ./scripts/scan.py virustotal

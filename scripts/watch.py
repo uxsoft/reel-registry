@@ -56,6 +56,8 @@ SEMVER = re.compile(
     r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)\Z",
     re.ASCII,
 )
+# Bambu Studio's versions, such as 02.09.02.65.
+FOUR_PARTS = re.compile(r"^v?([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\Z", re.ASCII)
 NAME = re.compile(r"^(?!\.{1,2}$)[A-Za-z0-9._-]+\Z", re.ASCII)
 SHA = re.compile(r"^[0-9a-f]{40,64}\Z")
 
@@ -79,9 +81,11 @@ class Version:
 
 
 def parse_version(tag, prefix=""):
-    """The semver version of a tag, or None when it isn't one."""
+    """The version of a tag, or None when it is neither semver nor four numbers."""
     if len(tag) > 100 or not tag.startswith(prefix):
         return None
+    if m := FOUR_PARTS.match(tag[len(prefix):]):
+        return Version(m[1], (*map(int, m[1].split(".")), (1,)), False)
     m = SEMVER.match(tag[len(prefix):])
     if not m:
         return None
@@ -91,7 +95,7 @@ def parse_version(tag, prefix=""):
     pre_key = (1,)
     if pre is not None:
         pre_key = (0, tuple((0, int(i), "") if i.isdigit() else (1, 0, i) for i in pre.split(".")))
-    return Version(text, (int(major), int(minor), int(patch), pre_key), pre is not None)
+    return Version(text, (int(major), int(minor), int(patch), 0, pre_key), pre is not None)
 
 
 @dataclasses.dataclass
@@ -164,7 +168,7 @@ def parse_recipe(pkg, sidecar, registry_repo):
     constraints = [constraint, *(c for c in overrides if APPROVED_ENTRY.match(c))]
     approved = {tag: parse_version(tag, prefix) for c in constraints for tag in QUOTED.findall(c)}
     if None in approved.values():
-        raise WatchError(f"the allow-list holds a tag that isn't semver: {', '.join(t for t, v in approved.items() if v is None)}")
+        raise WatchError(f"the allow-list holds a tag that isn't a version: {', '.join(t for t, v in approved.items() if v is None)}")
     yanked = {QUOTED.findall(c)[0] for c in overrides if YANKED.match(c)}
     if not approved and not yanked:
         raise WatchError("version_constraint is empty, but no version is yanked")

@@ -245,9 +245,14 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(sorted(reversed(tags), key=lambda t: watch.parse_version(t).key), tags)
 
     def test_rejects_tags_that_are_not_semver(self):
-        for tag in ("nightly", "v1.2", "v01.2.3", "1.2.3`x`", "1.2.3/../x", "1.2.3\n", "cli-1.2.3", "v1.2.3-" + "a" * 100):
+        for tag in ("nightly", "v1.2", "v01.2.3", "1.2.3`x`", "1.2.3/../x", "1.2.3\n", "cli-1.2.3", "1.2.3.4-rc", "1.2.3.4.5", "v1.2.3-" + "a" * 100):
             self.assertIsNone(watch.parse_version(tag), tag)
         self.assertEqual(watch.parse_version("cli-v1.2.3", "cli-").text, "1.2.3")
+
+    def test_four_numbers(self):
+        tags = ["v02.08.04.57", "v02.09.02.9", "v02.09.02.65", "2.9.3", "v02.10.00.01"]
+        self.assertEqual(sorted(reversed(tags), key=lambda t: watch.parse_version(t).key), tags)
+        self.assertEqual(watch.parse_version("app-02.09.02.65", "app-").text, "02.09.02.65")
 
     def test_backport_is_not_the_latest(self):
         self.gh.add("up/app", release("v0.9.9"), release("v1.2.0"), release("v1.1.0"))

@@ -21,6 +21,7 @@ import re
 import sys
 import tempfile
 import time
+import tomllib
 import urllib.parse
 
 import allowlist
@@ -103,7 +104,16 @@ def check_candidate(raw, record):
 # --- did it pass, and does that still hold? -------------------------------------------
 
 
-def judge(record, pkg):
+def sidecar_of(publisher, base, package):
+    """reel.toml on the base branch. Without one the defaults apply, as for a command-line
+    program. If only reading it failed, that can block the version, but not approve it."""
+    try:
+        return tomllib.loads(publisher.read(base, f"pkgs/{package}/reel.toml"))
+    except scan.ScanError:
+        return None
+
+
+def judge(record, pkg, sidecar=None):
     """Works the verdict out from the checks. The recipe on the base branch says which
     platforms and checks there must be, not the record."""
     targets, gaps = watch.supported_targets(pkg), watch.gap_platforms(pkg, REPO)
@@ -114,7 +124,7 @@ def judge(record, pkg):
         expected = scan.resolve_archive(pkg, record["tag"], target, record.get("vars"))["url"]
         if urllib.parse.unquote(archives[target]["url"]) != urllib.parse.unquote(expected):
             raise ScanError(f"the recipe changed since the scan ({target}), start the scan again")
-    expected = scan.expected_checks({"gap_tag": bool(gaps), "archives": [{"platform": t} for t in targets]})
+    expected = scan.expected_checks({"gap_tag": bool(gaps), "ubuntu": scan.ubuntu_of(sidecar), "archives": [{"platform": t} for t in targets]})
     _, blockers = scan.verdict_of(record["checks"], expected)
     return Decision(record, blockers, bool(blockers) and all(scan.acceptable(b) for b in blockers))
 
@@ -332,12 +342,13 @@ def approve(gh, publisher, run_id, record, accept_reason="", actor="", sleep=tim
     number = pr["number"]
     check_record(gh, record, run_info, pr)
     check_candidate(publisher.read(pr["head"]["sha"], f"candidates/{record['package']}/{record['version']}.json").encode(), record)
-    recipe = publisher.read(publisher.base(pr["base"]["ref"]), f"pkgs/{record['package']}/registry.yaml")
+    base = publisher.base(pr["base"]["ref"])
+    recipe = publisher.read(base, f"pkgs/{record['package']}/registry.yaml")
     pkg = allowlist.package_of(allowlist.parse(recipe))
     if record["tag"] in allowlist.yanked(pkg):
         raise ScanError(f"{record['tag']} is yanked")
 
-    decision = judge(record, pkg)
+    decision = judge(record, pkg, sidecar_of(publisher, base, record["package"]))
     if accept_reason.strip():
         if not decision.may_accept:
             raise ScanError(f"only 1-{scan.MAX_ACCEPTABLE_ENGINES} VirusTotal engines can be accepted, and nothing else may block")

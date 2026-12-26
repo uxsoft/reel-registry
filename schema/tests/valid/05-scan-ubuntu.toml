@@ -1,0 +1,7 @@
+app_id = "app"
+
+[scan]
+ubuntu = "24.04"
+
+[macos]
+app = "App.app"

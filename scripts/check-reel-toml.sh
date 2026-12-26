@@ -18,7 +18,7 @@ fi
 check() { ${CHECK_JSONSCHEMA:-check-jsonschema} --schemafile schema/reel.schema.json "$@"; }
 
 mapfile -t vendors < <(find pkgs -name vendor.toml -type f | sort)
-${CHECK_JSONSCHEMA:-check-jsonschema} --schemafile schema/vendor.schema.json schema/tests/vendor.toml ${vendors[@]+"${vendors[@]}"}
+${CHECK_JSONSCHEMA:-check-jsonschema} --schemafile schema/vendor.schema.json schema/tests/vendor.toml schema/tests/vendor-github.toml ${vendors[@]+"${vendors[@]}"}
 
 check "${sidecars[@]}" schema/tests/valid/*.toml
 

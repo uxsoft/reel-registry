@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Turns an app that its vendor publishes outside GitHub into releases that mise can list.
+"""Turns an app that its vendor publishes outside GitHub, or on GitHub without checksums and
+with file names that nobody can predict, into releases that mise can list and check.
 
 mise finds versions only as GitHub releases. So for every recipe with a vendor.toml (see
 schema/vendor.schema.json), this publishes a release "<version_prefix><version>" of this
@@ -8,7 +9,8 @@ registry when the vendor has a new version. The release holds none of the vendor
   SHA256SUMS    the sha256 of the vendor's files, which mise compares with its download
   vendor.json   where the files are, and values for the recipe's template variables
 
-A version counts once the vendor's signed apt index and its macOS feed both have it. Run by
+A version counts once the vendor's signed apt index and its macOS feed both have it, or its
+GitHub release has the files for every platform. Run by
 .github/workflows/watch.yml before watch.py, which then proposes the release like any other.
 A release approves nothing: that is still up to the scan.
 
@@ -45,18 +47,23 @@ VALUE = re.compile(r"^[A-Za-z0-9._-]{1,100}\Z", re.ASCII)
 
 @dataclasses.dataclass
 class Vendor:
-    apt: dict
-    macos: dict
+    apt: dict | None
+    macos: dict | None
+    github: dict | None  # instead of the other two
     folder: pathlib.Path
+
+    @property
+    def team_id(self):
+        return (self.github or self.macos)["team_id"]
 
 
 def read_vendor(folder):
-    """The recipe's vendor.toml, or None for an app that is released on GitHub."""
+    """The recipe's vendor.toml, or None for an app whose GitHub releases mise can use directly."""
     path = folder / "vendor.toml"
     if not path.exists():
         return None
     doc = tomllib.loads(path.read_text())
-    return Vendor(doc["apt"], doc["macos"], folder)
+    return Vendor(doc.get("apt"), doc.get("macos"), doc.get("github"), folder)
 
 
 # --- fetching -------------------------------------------------------------------------
@@ -194,6 +201,43 @@ def template_vars(vendor, url):
     return values
 
 
+# --- GitHub releases ------------------------------------------------------------------
+
+
+def github_file(source, platform, release):
+    """The release's file for a platform, or None while it isn't there."""
+    pattern = source["assets"][platform]["pattern"]
+    found = [a for a in release["assets"] if a.get("state", "uploaded") == "uploaded" and re.fullmatch(pattern, a["name"])]
+    if not found:
+        return None
+    if len(found) > 1:
+        raise WatchError(f"{clean(release['tag_name'])} has several files for {platform}: {', '.join(clean(a['name']) for a in found)}")
+    asset = found[0]
+    name, url, digest = asset["name"], asset["browser_download_url"], asset.get("digest") or ""
+    if not VALUE.match(name) or not url.startswith(f"https://github.com/{source['repo']}/releases/download/"):
+        raise WatchError(f"unexpected file {clean(url)}")
+    sha256 = digest.removeprefix("sha256:")
+    if not digest.startswith("sha256:") or not SHA256.match(sha256):
+        raise WatchError(f"GitHub gives no sha256 for {name}")
+    return {"platform": platform, "name": name, "url": url, "sha256": sha256, "size": asset["size"]}
+
+
+def github_release(gh, recipe, source):
+    """The newest version that has every file, as (version, files, values for the recipe's
+    variables). None when there is no new one."""
+    releases = {
+        r["tag_name"].removeprefix("v"): r
+        for r in gh.pages(f"/repos/{source['repo']}/releases?")
+        if r["tag_name"].startswith("v") and not r["draft"] and not r["prerelease"]
+    }
+    while version := newest(recipe, releases):
+        release = releases.pop(version.text)
+        files = [github_file(source, platform, release) for platform in (LINUX, MACOS)]
+        if all(files):
+            return version, files, {source["assets"][f["platform"]]["var"]: f["name"] for f in files}
+    return None
+
+
 # --- the release ----------------------------------------------------------------------
 
 
@@ -256,8 +300,12 @@ def publish(gh, repo, recipe, version, files, values):
 
 def check(gh, repo, recipe, vendor, dry_run=False):
     """Handles one app and returns a line for the log."""
-    linux, macos = apt_files(vendor), macos_urls(vendor)
-    version = newest(recipe, linux.keys() & macos.keys())
+    if vendor.github:
+        found = github_release(gh, recipe, vendor.github)
+        version = found and found[0]
+    else:
+        linux, macos = apt_files(vendor), macos_urls(vendor)
+        version = newest(recipe, linux.keys() & macos.keys())
     if version is None:
         return "no new version on both platforms"
     tag = recipe.prefix + version.text
@@ -265,8 +313,12 @@ def check(gh, repo, recipe, vendor, dry_run=False):
         return f"{tag} is already released"
     if dry_run:
         return f"would release {tag} (dry run)"
-    values = template_vars(vendor, macos[version.text])
-    publish(gh, repo, recipe, version.text, [linux[version.text], macos_file(macos[version.text])], values)
+    if vendor.github:
+        _, files, values = found
+    else:
+        values = template_vars(vendor, macos[version.text])
+        files = [linux[version.text], macos_file(macos[version.text])]
+    publish(gh, repo, recipe, version.text, files, values)
     return f"released {tag}"
 
 

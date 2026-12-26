@@ -95,7 +95,7 @@ registry.yaml                          # generated from pkgs/**/registry.yaml: d
 pkgs/<owner>/<repo>/registry.yaml      # aqua package definition, including the alias and the allow-list
 pkgs/<owner>/<repo>/pkg.yaml           # versions to test-install
 pkgs/<owner>/<repo>/reel.toml          # desktop integration for the reel helper (schema/reel.schema.json)
-pkgs/<owner>/<repo>/vendor.toml        # only for an app that isn't on GitHub: where its vendor publishes it (schema/vendor.schema.json)
+pkgs/<owner>/<repo>/vendor.toml        # only for an app whose GitHub releases mise can't use directly: where its vendor publishes it (schema/vendor.schema.json)
 pkgs/<owner>/<repo>/files/             # desktop files the registry supplies when upstream has none
 candidates/<owner>/<repo>/<version>.json  # a version being checked, written by the watcher (schema/candidate.schema.json)
 scans/<owner>/<repo>/<version>.json    # scan record of an approved version (schema/scan.schema.json)
@@ -122,7 +122,8 @@ Open a PR that adds `pkgs/<owner>/<repo>/` with these files:
 3. `reel.toml`, which tells reel where the `.desktop` file, the icons and the `.app` are. If the program has an argument
    that prints something and exits without opening a window, name it, so that the scan can start the program:
    `[scan]` with `version_args = ["--version"]`. Only command-line programs such as `reel` and `mc-rs` have no `reel.toml`. The scan
-   starts them with `--version`.
+   starts them with `--version`. If the app doesn't run on Ubuntu 22.04, add `ubuntu = "24.04"` to `[scan]`: the scan then
+   tests it there.
 4. If upstream ships no Linux desktop files, `files/<app>.desktop` and an icon, with their sources noted.
 5. A regenerated root registry: run `aqua i -l` (installs the tools pinned in `aqua.yaml`), then `argd gr`.
 
@@ -251,6 +252,11 @@ publishes one for each new version, named `<alias>-<version>`. It holds none of 
 - **macOS:** the feed that the app updates itself from. It has no sha256, so the file is downloaded once to work it out. The
   scan then checks that Apple's signature is from the team in `vendor.toml`.
 
+Some apps are on GitHub, but without a checksum file, or with names that a recipe can't spell out because they hold the build
+time. For those, `vendor.toml` has `[github]` instead: the repository, the Apple team, and for each platform a regular
+expression that must match exactly one file. The file's name becomes one of the recipe's `vars`, and the sha256 is the one that
+GitHub lists for it. A release that lacks a file is left for later. Pre-releases are ignored.
+
 From there on the version is proposed, scanned and approved like any other. The differences:
 
 - The recipe has a `name` of its own, `<vendor's domain>/<app>`, and `repo_owner`/`repo_name` name this registry, because its releases are here.
@@ -262,7 +268,11 @@ From there on the version is proposed, scanned and approved like any other. The 
   app. So the recipe links the whole `.app` (`src: Claude.app`, `link: bin/claude-desktop`), and `[macos.command]` in
   `reel.toml` tells reel to replace that link with a script.
 - VirusTotal takes files up to 650 MB. The contents of a bigger archive are sent in several parts.
-- The source isn't public, so `osv`, `cargo-audit` and `scorecard` have nothing to check.
+- The source of vendor apps isn't public, so `osv`, `cargo-audit` and `scorecard` have nothing to check. For an app with
+  `[github]`, only `scorecard` runs.
+
+A recipe can save an AppImage as it is (`format: raw`), and mise then runs it like any program. The scan unpacks it, without
+starting it, and checks its contents too. The smoke test fails if they need a library that the system doesn't have.
 
 ## Registry builds
 

@@ -10,7 +10,7 @@
     "schema": { "const": 1 },
     "package": { "type": "string", "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$" },
     "alias": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
-    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][0-9A-Za-z.+-]+)?$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(\\.[0-9]+|[+-][0-9A-Za-z.+-]+)?$" },
     "tag": { "type": "string", "pattern": "^[0-9A-Za-z._/+-]+$" },
     "vars": {
       "description": "Values for the recipe's template variables in this version.",

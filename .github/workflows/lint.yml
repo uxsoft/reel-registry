@@ -41,7 +41,9 @@ jobs:
       - name: Policies (aqua + reel aliases + allow-list)
         run: conftest test --policy policy --all-namespaces --combine registry.yaml pkgs/*/*/registry.yaml pkgs/*/*/pkg.yaml
       - name: Unit tests of the watcher, vendor releases, builds, the scan, approvals and yanks
-        run: python3 -m unittest discover -s scripts/tests
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends squashfs-tools
+          python3 -m unittest discover -s scripts/tests
 
   schema:
     name: aqua JSON Schema
