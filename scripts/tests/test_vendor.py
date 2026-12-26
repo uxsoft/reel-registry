@@ -379,6 +379,12 @@ class Scan(Case):
         self.assertEqual(check(mac), "fail")
         (tree / "App.app/Contents/MacOS/App").write_text("")
         self.assertEqual(check(mac), "pass")
+        with (mock.patch.object(scan, "fetch_archive", return_value=(self.deb(), "0" * 64)),
+              mock.patch.object(scan, "unpack", return_value=tree),
+              mock.patch.object(scan, "check_virustotal", side_effect=lambda check_id, vt, files: files)):  # fmt: skip
+            (self.dir / "work/0").mkdir(parents=True)
+            files = scan.scan_virustotal(plan | {"archives": [mac]}, None, self.dir / "work")[0]
+        self.assertEqual(files[1][0], "App.app/Contents/MacOS/App")
         self.assertEqual(check(mac | {"files": ["App.app/Contents/MacOS/App"]}), "fail")
 
     def test_big_archives_are_split_the_same_way_each_time(self):

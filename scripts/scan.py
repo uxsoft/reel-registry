@@ -515,6 +515,12 @@ def command_of(package):
     return ((read_sidecar(package) or {}).get("macos") or {}).get("command")
 
 
+def programs(plan, a):
+    """The programs users start. With [macos.command], the recipe names the whole .app instead."""
+    command = command_of(plan["package"]) if a["platform"].startswith("darwin/") else None
+    return [command["program"]] if command else a["files"]
+
+
 def deb_of(package):
     return ((read_sidecar(package) or {}).get("linux") or {}).get("deb")
 
@@ -761,8 +767,7 @@ def version_args(sidecar):
 def check_files(check_id, plan, a, tree, folder):
     """The program, and every file reel.toml points at, are in the archive."""
     goos, goarch = a["platform"].split("/")
-    command = command_of(plan["package"]) if goos == "darwin" else None
-    for relative in [command["program"]] if command else a["files"]:
+    for relative in programs(plan, a):
         inside(tree, relative)
     package_dir = ROOT / "pkgs" / plan["package"]
     sidecar = read_sidecar(plan["package"])
@@ -782,7 +787,7 @@ def check_files(check_id, plan, a, tree, folder):
             return result(check_id, "warn", "reel.toml has no [macos] section")
         app = fill(sidecar["macos"]["app"])
         inside(tree, app + "/Contents/Info.plist")
-        if command and a["files"] != [app]:
+        if "command" in sidecar["macos"] and a["files"] != [app]:
             raise ScanError("with [macos.command] in reel.toml, src in the recipe must be the .app")
         return result(check_id, "pass", "the program and the .app are in the archive")
 
@@ -1011,7 +1016,7 @@ def scan_virustotal(plan, vt, work):
             if path.stat().st_size > VT_LIMIT:
                 parts = split(tree, folder)
                 files = [(f"{a['name']}, files {n} of {len(parts)}", p, sha256_file(p)) for n, p in enumerate(parts, 1)]
-            for n, relative in enumerate(a["files"]):
+            for n, relative in enumerate(programs(plan, a)):
                 program = folder / f"program{n}"
                 shutil.copyfile(inside(tree, relative), program)
                 files.append((relative, program, sha256_file(program)))
