@@ -57,9 +57,13 @@ installs the app twice.
 
 | Name | Upstream | linux-x64 | macos-arm64 |
 |---|---|---|---|
+| `claude-desktop` | [Claude](https://claude.com/download), from Anthropic's server | ✓ | ✓ |
+| `codex-desktop` | [Codex](https://openai.com/codex/), part of the ChatGPT app, from OpenAI's server | ✓ | ✓ |
 | `disktree` | [tobi/disktree](https://github.com/tobi/disktree) | ✓ | ✓ |
 | `girard` | [uxsoft/girard-rs](https://github.com/uxsoft/girard-rs) | ✓ | ✓ |
 | `steam-in-rust` | [madonchik123/SteamInRust](https://github.com/madonchik123/SteamInRust) | registry build | ✓ |
+
+`claude-desktop` and `codex-desktop` need reel 0.2.0 or newer.
 
 Two command-line programs are listed here too, for the same two platforms. They get no launcher:
 

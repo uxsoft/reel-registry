@@ -1,0 +1,27 @@
+#:schema ../../../schema/reel.schema.json
+# Desktop integration for the ChatGPT app, which includes Codex, read by the reel helper (0.2.0
+# or newer). mise saves the .deb under the command's name, and reel unpacks it into deb/. aqua
+# ignores this file.
+app_id = "chatgpt"
+
+[linux.deb]
+file = "codex-desktop"
+program = "usr/bin/chatgpt"
+
+[linux.desktop]
+file = "deb/usr/share/applications/chatgpt.desktop"
+exec = "{install_dir}/deb/usr/bin/chatgpt" # replaces the bare Exec=chatgpt
+
+[[linux.icons]]
+src = "deb/usr/share/pixmaps/chatgpt.png"
+size = "512x512" # it has 1024x1024 pixels, but desktops don't look for that size
+name = "chatgpt"
+
+[macos]
+app = "ChatGPT.app"
+
+# mise's link leads to the app. reel replaces it with a script, because the program doesn't start
+# through a link.
+[macos.command]
+file = "bin/codex-desktop"
+program = "ChatGPT.app/Contents/MacOS/ChatGPT"

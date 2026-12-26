@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "package": "anthropic.com/claude-desktop",
+  "alias": "claude-desktop",
+  "version": "20.3155.1",
+  "tag": "claude-desktop-20.3155.1",
+  "vars": {
+    "macos_build": "36341367c8cb1f07dc05a61b28902830e86018f4"
+  },
+  "verdict": "passed",
+  "commit": "026315be6e3431fc5361058b6286e1d5292f2400",
+  "scanned_at": "2026-12-26T18:21:06Z",
+  "run": {
+    "id": 51987117365,
+    "attempt": 1,
+    "url": "https://github.com/uxsoft/reel-registry/actions/runs/51987117365",
+    "head_sha": "ca5e34919b63f7cd1b813c6adeb2e0fa75d95fe4",
+    "candidate_sha256": "bc038954eec211597fd9bb8ed121824e64217548c17c19b46a200e557611f58c"
+  },
+  "archives": [
+    {
+      "platform": "linux/amd64",
+      "name": "claude-desktop_20.3155.1_amd64.deb",
+      "url": "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_20.3155.1_amd64.deb",
+      "sha256": "b4182c37a38a98a48b48e0d578f4a5af97ec6994f9dc590a3487ee0ec4276a82",
+      "source": "vendor"
+    },
+    {
+      "platform": "darwin/arm64",
+      "name": "Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip",
+      "url": "https://downloads.claude.ai/releases/darwin/universal/20.3155.1/Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip",
+      "sha256": "0b9b6cd05c500d56c5bb2ac48a2fdbd3e13206d7e8577eb3d49cef2da717bea4",
+      "source": "vendor"
+    }
+  ],
+  "checks": [
+    {
+      "id": "checksum:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 b4182c37a38a98a48b48e0d578f4a5af97ec6994f9dc590a3487ee0ec4276a82 matches SHA256SUMS",
+      "findings": []
+    },
+    {
+      "id": "provenance:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "listed in the vendor's apt index, signed by 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE",
+      "findings": [],
+      "tool": "gpg"
+    },
+    {
+      "id": "clamav:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28222/Sat Dec 26 06:27:06 2026"
+    },
+    {
+      "id": "yara:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program, the .desktop file and the icons are valid",
+      "findings": [],
+      "tool": "desktop-file-validate"
+    },
+    {
+      "id": "virustotal:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 37+ engines, 2 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "checksum:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 0b9b6cd05c500d56c5bb2ac48a2fdbd3e13206d7e8577eb3d49cef2da717bea4 matches SHA256SUMS",
+      "findings": []
+    },
+    {
+      "id": "provenance:darwin/arm64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "the vendor publishes no checksum. The smoke test checks Apple's signature.",
+      "findings": []
+    },
+    {
+      "id": "clamav:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28222/Sat Dec 26 06:27:06 2026"
+    },
+    {
+      "id": "yara:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program and the .app are in the archive",
+      "findings": []
+    },
+    {
+      "id": "virustotal:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 52+ engines, 2 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "smoke:linux/amd64:ubuntu:22.04",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/amd64:archlinux:latest",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:darwin/arm64:macos-15",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "osv",
+      "status": "warn",
+      "blocking": false,
+      "summary": "the vendor doesn't publish the source",
+      "findings": []
+    },
+    {
+      "id": "cargo-audit",
+      "status": "warn",
+      "blocking": false,
+      "summary": "the vendor doesn't publish the source",
+      "findings": []
+    },
+    {
+      "id": "scorecard",
+      "status": "warn",
+      "blocking": false,
+      "summary": "the vendor doesn't publish the source",
+      "findings": []
+    }
+  ]
+}
