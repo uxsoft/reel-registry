@@ -1,0 +1,14 @@
+#:schema ../../../schema/vendor.schema.json
+# Where Anthropic publishes Claude Desktop, read by scripts/vendor.py.
+
+[apt]
+url = "https://downloads.claude.ai/claude-desktop/apt/stable"
+package = "claude-desktop"
+key = "files/apt-key.asc" # from https://downloads.claude.ai/claude-desktop/key.asc
+fingerprint = "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"
+
+[macos]
+feed = "https://downloads.claude.ai/releases/darwin/universal/RELEASES.json"
+kind = "squirrel"
+team_id = "Q6L2SF6YDW" # Anthropic PBC
+vars = { macos_build = '/Claude-([0-9a-f]{40})\.zip$' }

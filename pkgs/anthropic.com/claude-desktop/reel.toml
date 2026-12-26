@@ -1,0 +1,24 @@
+#:schema ../../../schema/reel.schema.json
+# Desktop integration for Claude Desktop, read by the reel helper (0.2.0 or newer). mise saves
+# the .deb under the command's name, and reel unpacks it into deb/. aqua ignores this file.
+app_id = "com.anthropic.Claude"
+
+[linux]
+icon_tree = "deb/usr/share/icons/hicolor" # every size
+
+[linux.deb]
+file = "claude-desktop"
+program = "usr/bin/claude-desktop"
+
+[linux.desktop]
+file = "deb/usr/share/applications/com.anthropic.Claude.desktop"
+exec = "{install_dir}/deb/usr/bin/claude-desktop" # replaces the bare Exec=claude-desktop
+
+[macos]
+app = "Claude.app"
+
+# mise's link leads to the app. reel replaces it with a script, because the program doesn't start
+# through a link.
+[macos.command]
+file = "bin/claude-desktop"
+program = "Claude.app/Contents/MacOS/Claude"
