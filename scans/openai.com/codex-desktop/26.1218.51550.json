@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "package": "openai.com/codex-desktop",
+  "alias": "codex-desktop",
+  "version": "26.1218.51550",
+  "tag": "codex-desktop-26.1218.51550",
+  "verdict": "passed",
+  "commit": "026315be6e3431fc5361058b6286e1d5292f2400",
+  "scanned_at": "2026-12-26T18:16:35Z",
+  "run": {
+    "id": 51987120815,
+    "attempt": 1,
+    "url": "https://github.com/uxsoft/reel-registry/actions/runs/51987120815",
+    "head_sha": "69a184f42810ceab093d1dd58b7932caa2f21c0c",
+    "candidate_sha256": "83a9e6959c299629971430c097afd1cb5101a0e9e456db6680f6ebd36974435b"
+  },
+  "archives": [
+    {
+      "platform": "linux/amd64",
+      "name": "chatgpt_26.1218.51550_amd64.deb",
+      "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1218.51550_amd64.deb",
+      "sha256": "cb236399f84e7c71f5507bf3c5f1bebed5e1d23e69c941ffd336899a00444201",
+      "source": "vendor"
+    },
+    {
+      "platform": "darwin/arm64",
+      "name": "ChatGPT-darwin-arm64-26.1218.51550.zip",
+      "url": "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-darwin-arm64-26.1218.51550.zip",
+      "sha256": "c8dac12ed4fc2bfb8cb8c4cffde6069229f1a1e70ec3d6f550afd621dc13299b",
+      "source": "vendor"
+    }
+  ],
+  "checks": [
+    {
+      "id": "checksum:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 cb236399f84e7c71f5507bf3c5f1bebed5e1d23e69c941ffd336899a00444201 matches SHA256SUMS",
+      "findings": []
+    },
+    {
+      "id": "provenance:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "listed in the vendor's apt index, signed by 3BFA0E4AE8B8CC16A2D9BA684A3B4A566C4660E4",
+      "findings": [],
+      "tool": "gpg"
+    },
+    {
+      "id": "clamav:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28222/Sat Dec 26 06:27:06 2026"
+    },
+    {
+      "id": "yara:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program, the .desktop file and the icons are valid",
+      "findings": [],
+      "tool": "desktop-file-validate"
+    },
+    {
+      "id": "virustotal:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 51+ engines, 2 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "checksum:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 c8dac12ed4fc2bfb8cb8c4cffde6069229f1a1e70ec3d6f550afd621dc13299b matches SHA256SUMS",
+      "findings": []
+    },
+    {
+      "id": "provenance:darwin/arm64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "the vendor publishes no checksum. The smoke test checks Apple's signature.",
+      "findings": []
+    },
+    {
+      "id": "clamav:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28222/Sat Dec 26 06:27:06 2026"
+    },
+    {
+      "id": "yara:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program and the .app are in the archive",
+      "findings": []
+    },
+    {
+      "id": "virustotal:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 56+ engines, 4 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "smoke:linux/amd64:ubuntu:22.04",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/amd64:archlinux:latest",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:darwin/arm64:macos-15",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "osv",
+      "status": "warn",
+      "blocking": false,
+      "summary": "the vendor doesn't publish the source",
+      "findings": []
+    },
+    {
+      "id": "cargo-audit",
+      "status": "warn",
+      "blocking": false,
+      "summary": "the vendor doesn't publish the source",
+      "findings": []
+    },
+    {
+      "id": "scorecard",
+      "status": "warn",
+      "blocking": false,
+      "summary": "the vendor doesn't publish the source",
+      "findings": []
+    }
+  ]
+}

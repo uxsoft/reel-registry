@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "package": "anthropic.com/claude-desktop",
+  "alias": "claude-desktop",
+  "old_version": "20.0.0",
+  "new_version": "20.3155.1",
+  "tag": "claude-desktop-20.3155.1",
+  "commit": "026315be6e3431fc5361058b6286e1d5292f2400",
+  "prerelease": false,
+  "release_url": "https://github.com/uxsoft/reel-registry/releases/tag/claude-desktop-20.3155.1",
+  "published_at": "2026-12-26T17:42:25Z",
+  "gap_platforms": [],
+  "skipped_versions": [],
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "size": 219,
+      "digest": "sha256:06158ecc7e7e6947c3729815e805556fe22f593a97e1e2aac93bdfc4ec522f62",
+      "url": "https://github.com/uxsoft/reel-registry/releases/download/claude-desktop-20.3155.1/SHA256SUMS"
+    },
+    {
+      "name": "vendor.json",
+      "size": 879,
+      "digest": "sha256:a3215f5a3729ea5e569597213c10dfbd570b764298d835c5efd9912005e760b4",
+      "url": "https://github.com/uxsoft/reel-registry/releases/download/claude-desktop-20.3155.1/vendor.json"
+    }
+  ],
+  "vendor": {
+    "vars": {
+      "macos_build": "36341367c8cb1f07dc05a61b28902830e86018f4"
+    },
+    "files": [
+      {
+        "platform": "linux/amd64",
+        "name": "claude-desktop_20.3155.1_amd64.deb",
+        "url": "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_20.3155.1_amd64.deb",
+        "sha256": "b4182c37a38a98a48b48e0d578f4a5af97ec6994f9dc590a3487ee0ec4276a82",
+        "size": 191152460
+      },
+      {
+        "platform": "darwin/arm64",
+        "name": "Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip",
+        "url": "https://downloads.claude.ai/releases/darwin/universal/20.3155.1/Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip",
+        "sha256": "0b9b6cd05c500d56c5bb2ac48a2fdbd3e13206d7e8577eb3d49cef2da717bea4",
+        "size": 426227413
+      }
+    ]
+  }
+}
