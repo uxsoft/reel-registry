@@ -1,0 +1,59 @@
+name: launch-test
+on: { push: { branches: [test/bambu-launch] } }
+permissions: { contents: read }
+jobs:
+  launch:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env: { GITHUB_TOKEN: "${{ github.token }}", MISE_MINIMUM_RELEASE_AGE: 0s, MISE_YES: 1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb libwebkit2gtk-4.1-0 fuse3 desktop-file-utils libgl1-mesa-dri libgstreamer-plugins-base1.0-0 x11-utils >/dev/null
+      - name: install
+        shell: bash
+        run: |
+          curl -fsSL https://mise.run | MISE_VERSION=v2026.12.17 sh
+          echo "$HOME/.local/bin" >>"$GITHUB_PATH"; export PATH="$HOME/.local/bin:$PATH"
+          mkdir -p "$HOME/reg"; cp registry.yaml "$HOME/reg/"; cp -R pkgs "$HOME/reg/"
+          export MISE_AQUA_REGISTRIES="file://$HOME/reg" REEL_REGISTRY="$HOME/reg"
+          cd "$HOME"
+          mise ls-remote aqua:bambu-studio || true
+          mise use -g aqua:reel@0.1.0 aqua:bambu-studio
+          mise ls
+          mise exec -- reel desktop sync
+          mise exec -- reel list
+          mise exec -- bash -c 'command -v bambu-studio'
+          if mise install aqua:bambu-studio@02.09.02.62; then echo "unapproved version installed"; exit 1; fi
+          find ~/.local/share/applications ~/.local/share/icons ~/Applications -maxdepth 6 -iname '*bambu*' 2>/dev/null || true
+          cat ~/.local/share/applications/bambu-studio.desktop 2>/dev/null || true
+      - name: start on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cd "$HOME"; app=$(MISE_AQUA_REGISTRIES="file://$HOME/reg" mise which bambu-studio)
+          status=0
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 30 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash -c '"$0" & sleep 20; xwininfo -root -tree | grep -i bambu; wait' "$app" >log 2>&1 || status=$?
+          tail -40 log; echo "status $status"; [ "$status" = 124 ]
+      - name: start on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app="$HOME/Applications/BambuStudio.app"; codesign --verify --deep --strict "$app"; spctl -a -vv "$app" || true
+          open "$app"; sleep 25; pgrep -fl BambuStudio; screencapture -x shot.png
+          pkill BambuStudio; sleep 3
+          cd "$HOME"; prog=$(MISE_AQUA_REGISTRIES="file://$HOME/reg" mise which bambu-studio); echo "$prog"
+          "$prog" & sleep 20; kill -0 $!; kill $!
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        with: { name: shot, path: shot.png }
+      - name: remove
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          export MISE_AQUA_REGISTRIES="file://$HOME/reg" REEL_REGISTRY="$HOME/reg"; cd "$HOME"
+          pkill -f bambu-studio || true; pkill BambuStudio || true
+          sed -i.bak '/bambu-studio/d' ~/.config/mise/config.toml; mise prune aqua:bambu-studio; mise exec -- reel desktop sync
+          ! find ~/.local/share/applications ~/.local/share/icons ~/Applications -iname '*bambu*' 2>/dev/null | grep .
+          [ ! -e ~/.local/share/mise/installs/aqua-bambu-studio/02.09.02.65 ]
