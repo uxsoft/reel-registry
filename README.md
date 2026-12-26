@@ -61,7 +61,14 @@ installs the app twice.
 | `girard` | [uxsoft/girard-rs](https://github.com/uxsoft/girard-rs) | ✓ | ✓ |
 | `steam-in-rust` | [madonchik123/SteamInRust](https://github.com/madonchik123/SteamInRust) | registry build | ✓ |
 
-The helper, `reel` ([uxsoft/reel](https://github.com/uxsoft/reel)), is listed here too, for the same two platforms.
+Two command-line programs are listed here too, for the same two platforms. They get no launcher:
+
+| Name | Upstream | Command |
+|---|---|---|
+| `mc-rs` | [uxsoft/mc-rs](https://github.com/uxsoft/mc-rs), a terminal file manager | `mc` |
+| `reel` | [uxsoft/reel](https://github.com/uxsoft/reel), the helper | `reel` |
+
+If Midnight Commander is installed as well, `mc` starts mc-rs in shells where mise is active.
 
 "Registry build" means upstream doesn't ship that platform, so this registry builds it from upstream's source: see
 [Registry builds](#registry-builds). It isn't an official upstream build. linux-arm64 isn't supported.
@@ -112,8 +119,8 @@ Open a PR that adds `pkgs/<owner>/<repo>/` with these files:
 2. `pkg.yaml`, listing that version.
 3. `reel.toml`, which tells reel where the `.desktop` file, the icons and the `.app` are. If the program has an argument
    that prints something and exits without opening a window, name it, so that the scan can start the program:
-   `[scan]` with `version_args = ["--version"]`. Only a command-line program such as `reel` has no `reel.toml`. The scan
-   starts it with `--version`.
+   `[scan]` with `version_args = ["--version"]`. Only command-line programs such as `reel` and `mc-rs` have no `reel.toml`. The scan
+   starts them with `--version`.
 4. If upstream ships no Linux desktop files, `files/<app>.desktop` and an icon, with their sources noted.
 5. A regenerated root registry: run `aqua i -l` (installs the tools pinned in `aqua.yaml`), then `argd gr`.
 
