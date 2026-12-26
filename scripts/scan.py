@@ -207,7 +207,8 @@ def resolve_archive(pkg, tag, target, variables=None):
             if checksum_url.rsplit("/", 1)[0] == url.rsplit("/", 1)[0]:
                 checksum_name = checksum_url.rsplit("/", 1)[1]
     programs = merged.get("files") or [{"name": pkg["repo_name"]}]
-    files = [render(f.get("src") or f["name"], values) for f in programs]
+    # Several commands may start the same file.
+    files = list(dict.fromkeys(render(f.get("src") or f["name"], values) for f in programs))
     return {
         "platform": target,
         "name": name,
@@ -546,6 +547,17 @@ def extract_appimage(archive, offset, name, target):
     return target
 
 
+def copy_program(archive, name, target):
+    """A program that upstream publishes as it is, under the name mise saves it with."""
+    with open(archive, "rb") as f:
+        if f.read(4) != b"\x7fELF":
+            raise ScanError("a file that isn't an archive must be a Linux program")
+    target.mkdir()
+    (target / name).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(archive, target / name)
+    return target
+
+
 def appimage_programs(tree):
     """The programs and libraries in an AppImage. VirusTotal's engines may not look inside it."""
     found = {}
@@ -577,8 +589,10 @@ def unpack(plan, a, path, target):
         if a["format"] != "raw" or a["files"] != [deb["file"]]:
             raise ScanError("the recipe must save the .deb as it is, under the name in reel.toml's [linux.deb]")
         return extract_deb(path, deb, target)
-    if a["format"] == "raw" and len(a["files"]) == 1 and (offset := appimage_offset(path)):
-        return extract_appimage(path, offset, a["files"][0], target)
+    if a["format"] == "raw" and len(a["files"]) == 1:
+        if offset := appimage_offset(path):
+            return extract_appimage(path, offset, a["files"][0], target)
+        return copy_program(path, a["files"][0], target)
     return extract(path, a["format"], target)
 
 

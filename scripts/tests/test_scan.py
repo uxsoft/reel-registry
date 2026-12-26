@@ -87,13 +87,35 @@ class AppImage(unittest.TestCase):
 
     def test_other_files_are_refused(self):
         path = self.dir / "archive"
+        path.write_bytes(b"#!/bin/sh\n" + b"x" * 100)
+        with self.assertRaisesRegex(scan.ScanError, "must be a Linux program"):
+            scan.unpack({"package": "a/b"}, self.a, path, self.dir / "tree")
         path.write_bytes(b"\x7fELF" + b"x" * 100)
         with self.assertRaisesRegex(scan.ScanError, "not supported"):
-            scan.unpack({"package": "a/b"}, self.a, path, self.dir / "tree")
+            scan.unpack({"package": "a/b"}, self.a | {"files": ["app", "other"]}, path, self.dir / "tree")
         broken = self.appimage()
         broken.write_bytes(broken.read_bytes()[:192] + b"nope")
         with self.assertRaisesRegex(scan.ScanError, "no squashfs"):
             scan.unpack({"package": "a/b"}, self.a, broken, self.dir / "tree")
+
+
+class BareProgram(unittest.TestCase):
+    def test_it_is_scanned_under_its_name_in_the_recipe(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "archive"
+            path.write_bytes(b"\x7fELF" + b"x" * 100)
+            a = {"platform": "linux/amd64", "format": "raw", "files": ["app"]}
+            tree = scan.unpack({"package": "a/b"}, a, path, pathlib.Path(folder) / "tree")
+            self.assertEqual([p.name for p in tree.rglob("*")], ["app"])
+            self.assertEqual((tree / "app").read_bytes(), path.read_bytes())
+
+    def test_several_commands_for_one_file(self):
+        pkg = {
+            "type": "github_release", "repo_owner": "a", "repo_name": "b", "asset": "app-linux", "format": "raw",
+            "files": [{"name": "app"}, {"name": "one", "src": "app"}, {"name": "two", "src": "app"}],
+        }  # fmt: skip
+        a = scan.resolve_archive(pkg, "v1.0.0", "linux/amd64")
+        self.assertEqual((a["program"], a["files"]), ("app", ["app"]))
 
 
 class Verdict(unittest.TestCase):

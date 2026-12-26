@@ -274,6 +274,9 @@ From there on the version is proposed, scanned and approved like any other. The 
 A recipe can save an AppImage as it is (`format: raw`), and mise then runs it like any program. The scan unpacks it, without
 starting it, and checks its contents too. The smoke test fails if they need a library that the system doesn't have.
 
+A Linux program that upstream publishes as it is, without an archive, works the same way: `format: raw`, and one file.
+Several `files` entries with the same `src` give one program several commands.
+
 ## Registry builds
 
 `build.yml` builds the platforms upstream doesn't ship and publishes them as a release of this repo, named
