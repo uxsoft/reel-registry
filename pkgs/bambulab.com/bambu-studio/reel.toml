@@ -1,0 +1,29 @@
+#:schema ../../../schema/reel.schema.json
+# Desktop integration for Bambu Studio. The Linux files inside the AppImage can't be read without
+# running it, so the registry supplies them (files/, see files/README.md).
+app_id = "bambu-studio"
+
+[linux.desktop]
+registry_file = "files/bambu-studio.desktop"
+exec = "{install_dir}/bambu-studio"
+
+[[linux.icons]]
+registry_file = "files/BambuStudio_32px.png"
+size = "32x32"
+name = "BambuStudio"
+
+[[linux.icons]]
+registry_file = "files/BambuStudio_128px.png"
+size = "128x128"
+name = "BambuStudio"
+
+[[linux.icons]]
+registry_file = "files/BambuStudio_192px.png"
+size = "192x192"
+name = "BambuStudio"
+
+[macos]
+app = "BambuStudio.app"
+
+[scan]
+ubuntu = "24.04" # upstream's file for 24.04 needs glibc 2.38

@@ -1,0 +1,12 @@
+#:schema ../../../schema/vendor.schema.json
+# Where Bambu Lab publishes Bambu Studio, read by scripts/vendor.py.
+
+[github]
+repo = "bambulab/BambuStudio"
+team_id = "T3UBR9Y3B2" # Shanghai Lunkuo Technology Co., Ltd, Bambu Lab's company
+
+[github.assets]
+# The file for Ubuntu 24.04. The one for 22.04 can need libraries that newer systems lack, such as
+# libtiff.so.5 in 02.09.02.65.
+"linux/amd64" = { var = "linux_file", pattern = 'BambuStudio_ubu(ntu)?-?24(\.04)?[-_]v[0-9.]+-[0-9]{14}\.AppImage' }
+"darwin/arm64" = { var = "macos_file", pattern = 'Bambu_Studio[-_](mac[-_])?v[0-9.]+-[0-9]{14}\.dmg' }

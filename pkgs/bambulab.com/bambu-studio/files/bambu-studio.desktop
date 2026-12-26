@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Bambu Studio
+GenericName=3D Printing Software
+Comment=Slice models and send them to 3D printers
+Exec=bambu-studio %U
+Icon=BambuStudio
+Terminal=false
+Type=Application
+Categories=Graphics;3DGraphics;Engineering;
+MimeType=model/stl;model/3mf;application/vnd.ms-3mfdocument;application/prs.wavefront-obj;application/x-amf;x-scheme-handler/bambustudio;x-scheme-handler/bambustudioopen;
+Keywords=3D;Printing;Slicer;slice;printer;convert;gcode;stl;obj;amf;
+StartupNotify=false
+StartupWMClass=bambu-studio
