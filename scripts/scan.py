@@ -20,6 +20,7 @@ import os
 import pathlib
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -436,6 +437,36 @@ def checksum_in(text, name):
     return lines[0][0].lower() if len(lines) == 1 and len(lines[0]) == 1 else None
 
 
+def extract_zip(archive, target):
+    """7-Zip refuses the links that a macOS framework is full of, where one leads through
+    another. Here links come last, so nothing is ever written through one."""
+    base, links = target.resolve(), []
+    with zipfile.ZipFile(archive) as z:
+        entries = z.infolist()
+        if len(entries) > MAX_FILES or sum(e.file_size for e in entries) > MAX_TREE:
+            raise ScanError("the archive is over the size limit when unpacked")
+        for entry in entries:
+            path = base / entry.filename
+            if entry.filename.startswith("/") or ".." in pathlib.PurePosixPath(entry.filename).parts:
+                raise ScanError(f"{entry.filename} leads out of the archive")
+            if entry.is_dir():
+                path.mkdir(parents=True, exist_ok=True)
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if stat.S_ISLNK(entry.external_attr >> 16):
+                if entry.file_size > 4096:
+                    raise ScanError(f"{entry.filename} is not a valid link")
+                links.append((path, z.read(entry).decode()))
+                continue
+            with z.open(entry) as source, open(path, "xb") as out:
+                shutil.copyfileobj(source, out, 1024**2)
+    for path, link in links:
+        path.symlink_to(link)
+    for path, link in links:
+        if link.startswith("/") or not path.resolve().is_relative_to(base):
+            raise ScanError(f"the link {path.relative_to(base)} leads out of the archive")
+
+
 def extract(archive, kind, target):
     """Unpacks without following anything out of the target folder, within size limits."""
     target.mkdir()
@@ -448,20 +479,21 @@ def extract(archive, kind, target):
                     raise ScanError("the archive is over the size limit when unpacked")
             tar.extractall(target, filter="data")
         return target
-    if kind not in ("zip", "dmg"):
+    if kind == "zip":
+        extract_zip(archive, target)
+        return target
+    if kind != "dmg":
         raise ScanError(f"unpacking {kind!r} is not supported by the scan")
     listing = run("7zz", "l", "-slt", "-ba", "--", archive).stdout
     sizes = [int(s) for s in re.findall(r"^Size = (\d+)$", listing, re.M)]
     if len(sizes) > MAX_FILES or sum(sizes) > MAX_TREE:
         raise ScanError("the archive is over the size limit when unpacked")
     run("7zz", "x", "-y", f"-o{target}", "--", archive)
-    if kind == "dmg":
-        # 7-Zip puts everything in a folder named after the volume.
-        inside = [p for p in target.iterdir() if p.is_dir() and not p.is_symlink()]
-        if len(inside) != 1:
-            raise ScanError("the disk image doesn't hold exactly one volume")
-        return inside[0]
-    return target
+    # 7-Zip puts everything in a folder named after the volume.
+    inside = [p for p in target.iterdir() if p.is_dir() and not p.is_symlink()]
+    if len(inside) != 1:
+        raise ScanError("the disk image doesn't hold exactly one volume")
+    return inside[0]
 
 
 def extract_deb(archive, deb, target):
