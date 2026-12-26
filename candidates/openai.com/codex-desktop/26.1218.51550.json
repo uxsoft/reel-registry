@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "package": "openai.com/codex-desktop",
+  "alias": "codex-desktop",
+  "old_version": "26.0.0",
+  "new_version": "26.1218.51550",
+  "tag": "codex-desktop-26.1218.51550",
+  "commit": "026315be6e3431fc5361058b6286e1d5292f2400",
+  "prerelease": false,
+  "release_url": "https://github.com/uxsoft/reel-registry/releases/tag/codex-desktop-26.1218.51550",
+  "published_at": "2026-12-26T17:43:40Z",
+  "gap_platforms": [],
+  "skipped_versions": [],
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "size": 203,
+      "digest": "sha256:74efc50013e34b810dfd91a40be3d9eeb2b03e8a75109a459b1523e53871bf9b",
+      "url": "https://github.com/uxsoft/reel-registry/releases/download/codex-desktop-26.1218.51550/SHA256SUMS"
+    },
+    {
+      "name": "vendor.json",
+      "size": 763,
+      "digest": "sha256:c762de2a33480b3090c9ce862d64f75c13dd264878c0fa016b5d22be065a6df4",
+      "url": "https://github.com/uxsoft/reel-registry/releases/download/codex-desktop-26.1218.51550/vendor.json"
+    }
+  ],
+  "vendor": {
+    "vars": {},
+    "files": [
+      {
+        "platform": "linux/amd64",
+        "name": "chatgpt_26.1218.51550_amd64.deb",
+        "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1218.51550_amd64.deb",
+        "sha256": "cb236399f84e7c71f5507bf3c5f1bebed5e1d23e69c941ffd336899a00444201",
+        "size": 540885846
+      },
+      {
+        "platform": "darwin/arm64",
+        "name": "ChatGPT-darwin-arm64-26.1218.51550.zip",
+        "url": "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-darwin-arm64-26.1218.51550.zip",
+        "sha256": "c8dac12ed4fc2bfb8cb8c4cffde6069229f1a1e70ec3d6f550afd621dc13299b",
+        "size": 746947955
+      }
+    ]
+  }
+}
