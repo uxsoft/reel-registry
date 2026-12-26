@@ -1,0 +1,437 @@
+{
+  "schema": 1,
+  "package": "uxsoft/mc-rs",
+  "alias": "mc-rs",
+  "version": "0.2.24",
+  "tag": "v0.2.24",
+  "verdict": "passed",
+  "commit": "ab381f980fc0cf3381fc779f7b1e5f6fa94f848c",
+  "scanned_at": "2026-12-26T16:11:42Z",
+  "run": {
+    "id": 51970681404,
+    "attempt": 2,
+    "url": "https://github.com/uxsoft/reel-registry/actions/runs/51970681404",
+    "head_sha": "7431dfbf9390e82598d4a99caf2872e2b3d6b8c3",
+    "candidate_sha256": "fb5756c0c82f7d34dea5a3bc9f92a7cfa1df6db4c1a6a3ac6ba9b5ca14b62691"
+  },
+  "archives": [
+    {
+      "platform": "linux/amd64",
+      "name": "mc-rs-x86_64-unknown-linux-gnu-v0.2.24.tgz",
+      "url": "https://github.com/uxsoft/mc-rs/releases/download/v0.2.24/mc-rs-x86_64-unknown-linux-gnu-v0.2.24.tgz",
+      "sha256": "8958956be96080bf598ec063e70e0491618d857e9b957ed962aea3afbd114f90",
+      "source": "upstream"
+    },
+    {
+      "platform": "darwin/arm64",
+      "name": "mc-rs-aarch64-apple-darwin-v0.2.24.tgz",
+      "url": "https://github.com/uxsoft/mc-rs/releases/download/v0.2.24/mc-rs-aarch64-apple-darwin-v0.2.24.tgz",
+      "sha256": "5931b24d423e738a676ed177c3339903f6d2ee89a7556156f0dedbf236c8fcb1",
+      "source": "upstream"
+    }
+  ],
+  "checks": [
+    {
+      "id": "checksum:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 8958956be96080bf598ec063e70e0491618d857e9b957ed962aea3afbd114f90 matches mc-rs-x86_64-unknown-linux-gnu-v0.2.24.tgz.sha256 and GitHub's digest",
+      "findings": []
+    },
+    {
+      "id": "provenance:linux/amd64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "upstream publishes no attestation or signature",
+      "findings": []
+    },
+    {
+      "id": "clamav:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28222/Sat Dec 26 06:27:06 2026"
+    },
+    {
+      "id": "yara:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program is in the archive, and there is no reel.toml",
+      "findings": []
+    },
+    {
+      "id": "virustotal:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 62+ engines, 2 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "checksum:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 5931b24d423e738a676ed177c3339903f6d2ee89a7556156f0dedbf236c8fcb1 matches mc-rs-aarch64-apple-darwin-v0.2.24.tgz.sha256 and GitHub's digest",
+      "findings": []
+    },
+    {
+      "id": "provenance:darwin/arm64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "upstream publishes no attestation or signature",
+      "findings": []
+    },
+    {
+      "id": "clamav:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28222/Sat Dec 26 06:27:06 2026"
+    },
+    {
+      "id": "yara:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program is in the archive, and there is no reel.toml",
+      "findings": []
+    },
+    {
+      "id": "virustotal:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 63+ engines, 2 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "smoke:linux/amd64:ubuntu:22.04",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/amd64:archlinux:latest",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:darwin/arm64:macos-15",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "osv",
+      "status": "warn",
+      "blocking": false,
+      "summary": "20 advisories in Cargo.lock: 6 critical or high, 13 without a severity",
+      "findings": [
+        {
+          "id": "RUSTSEC-2026-0369",
+          "message": "zip 2.4.2, a fix exists: https://osv.dev/RUSTSEC-2026-0369",
+          "severity": "critical"
+        },
+        {
+          "id": "RUSTSEC-2026-0548",
+          "message": "zip 2.4.2, a fix exists: https://osv.dev/RUSTSEC-2026-0548",
+          "severity": "critical"
+        },
+        {
+          "id": "RUSTSEC-2026-0367",
+          "message": "zip 2.4.2, a fix exists: https://osv.dev/RUSTSEC-2026-0367",
+          "severity": "high"
+        },
+        {
+          "id": "RUSTSEC-2026-0414",
+          "message": "pulldown-cmark 0.13.4, a fix exists: https://osv.dev/RUSTSEC-2026-0414",
+          "severity": "high"
+        },
+        {
+          "id": "RUSTSEC-2026-0429",
+          "message": "zip 2.4.2, a fix exists: https://osv.dev/RUSTSEC-2026-0429",
+          "severity": "high"
+        },
+        {
+          "id": "RUSTSEC-2026-0433",
+          "message": "pulldown-cmark 0.13.4, a fix exists: https://osv.dev/RUSTSEC-2026-0433",
+          "severity": "high"
+        },
+        {
+          "id": "RUSTSEC-2026-0545",
+          "message": "zip 2.4.2, a fix exists: https://osv.dev/RUSTSEC-2026-0545",
+          "severity": "medium"
+        },
+        {
+          "id": "RUSTSEC-2024-0320",
+          "message": "yaml-rust 0.4.5, no fix: https://osv.dev/RUSTSEC-2024-0320",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2025-0141",
+          "message": "bincode 1.3.3, no fix: https://osv.dev/RUSTSEC-2025-0141",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0271",
+          "message": "suppaftp 8.0.5, a fix exists: https://osv.dev/RUSTSEC-2026-0271",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0368",
+          "message": "zip 2.4.2, a fix exists: https://osv.dev/RUSTSEC-2026-0368",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0385",
+          "message": "ctutils 0.4.2, a fix exists: https://osv.dev/RUSTSEC-2026-0385",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0418",
+          "message": "libz-sys 1.1.29, a fix exists: https://osv.dev/RUSTSEC-2026-0418",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0486",
+          "message": "rustix 1.1.4, a fix exists: https://osv.dev/RUSTSEC-2026-0486",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0543",
+          "message": "chrono 0.4.45, no fix: https://osv.dev/RUSTSEC-2026-0543",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0544",
+          "message": "libz-sys 1.1.29, a fix exists: https://osv.dev/RUSTSEC-2026-0544",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0592",
+          "message": "url 2.5.8, a fix exists: https://osv.dev/RUSTSEC-2026-0592",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0649",
+          "message": "serde_json 1.0.151, a fix exists: https://osv.dev/RUSTSEC-2026-0649",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0650",
+          "message": "serde_json 1.0.151, a fix exists: https://osv.dev/RUSTSEC-2026-0650",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0659",
+          "message": "serde_json 1.0.151, a fix exists: https://osv.dev/RUSTSEC-2026-0659",
+          "severity": "unknown"
+        }
+      ],
+      "tool": "osv-scanner"
+    },
+    {
+      "id": "cargo-audit",
+      "status": "warn",
+      "blocking": false,
+      "summary": "24 advisories in Cargo.lock: 0 critical or high, 24 without a severity",
+      "findings": [
+        {
+          "id": "RUSTSEC-2024-0320",
+          "message": "yaml-rust 0.4.5 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2025-0141",
+          "message": "bincode 1.3.3 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0271",
+          "message": "suppaftp 8.0.5, fixed in >=10.0.2: FTP command injection via CRLF in control channel arguments",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0367",
+          "message": "zip 2.4.2, fixed in >=9.0.0:  Insecure Preservation of SUID/SGID Bits during ZIP Extraction Leading to Potential Privilege Escalation",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0368",
+          "message": "zip 2.4.2, fixed in >=9.0.0: zip: `ZipArchive::extract` creates symbolic links whose attacker-controlled targets are outside the destination directory",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0369",
+          "message": "zip 2.4.2, fixed in >=9.0.0: ZipStreamReader::extract() and ZipArchive::extract() apply Unix permissions through symlinks without confining the target",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0385",
+          "message": "ctutils 0.4.2, fixed in >=0.4.4: Non-constant-time mask generation and `u128` comparisons",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0414",
+          "message": "pulldown-cmark 0.13.4, fixed in >=0.13.5: Exponential event growth with `ENABLE_WIKILINKS`",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0418",
+          "message": "libz-sys 1.1.29, fixed in >=1.1.31: libz-sys build script leaks environment variables in the build directory",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0429",
+          "message": "zip 2.4.2, fixed in >=9.0.0: zip: `ZipArchive::extract` aborts the process on a symlink entry with a large declared size",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0433",
+          "message": "pulldown-cmark 0.13.4, fixed in >=0.13.6: Quadratic parsing of nested image wikilinks with `ENABLE_WIKILINKS`",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0486",
+          "message": "rustix 1.1.4 is unsound",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0543",
+          "message": "chrono 0.4.45 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0544",
+          "message": "libz-sys 1.1.29, fixed in >=1.1.33: libz-sys: heap buffer overflow",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0545",
+          "message": "zip 2.4.2, fixed in >=9.0.0: AES entries returned without checking their authentication code when the data ends early or is empty",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0548",
+          "message": "zip 2.4.2, fixed in >=9.0.5: `ZipStreamReader` extracts entries under local-header names that can differ from the central directory",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0592",
+          "message": "url 2.5.8, fixed in >=2.5.9: Stack overflow in `Url::origin()` on nested `blob:` URLs",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0649",
+          "message": "serde_json 1.0.151, fixed in >=1.0.157: Deserializing RawValue from Map skips JSON validation",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0650",
+          "message": "serde_json 1.0.151, fixed in >=1.0.157: Parsing Value from untrusted input can overflow stack",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0659",
+          "message": "serde_json 1.0.151, fixed in >=1.0.156: Deserialization of `bool` in a map key can produce non-UTF-8 error message",
+          "severity": "unknown"
+        },
+        {
+          "id": "yanked",
+          "message": "pin-project-lite 0.2.17 is yanked",
+          "severity": "unknown"
+        },
+        {
+          "id": "yanked",
+          "message": "serde 1.0.229 is yanked",
+          "severity": "unknown"
+        },
+        {
+          "id": "yanked",
+          "message": "serde_core 1.0.229 is yanked",
+          "severity": "unknown"
+        },
+        {
+          "id": "yanked",
+          "message": "serde_derive 1.0.229 is yanked",
+          "severity": "unknown"
+        }
+      ],
+      "tool": "cargo-audit"
+    },
+    {
+      "id": "scorecard",
+      "status": "warn",
+      "blocking": false,
+      "summary": "score 3.9 of 10",
+      "findings": [
+        {
+          "id": "Branch-Protection",
+          "message": "0/10: branch protection not enabled on development/release branches"
+        },
+        {
+          "id": "CII-Best-Practices",
+          "message": "0/10: no effort to earn an OpenSSF best practices badge detected"
+        },
+        {
+          "id": "Code-Review",
+          "message": "0/10: Found 0/23 approved changesets -- score normalized to 0"
+        },
+        {
+          "id": "Contributors",
+          "message": "3/10: project has 1 contributing companies or organizations -- score normalized to 3"
+        },
+        {
+          "id": "Dependency-Update-Tool",
+          "message": "0/10: no update tool detected"
+        },
+        {
+          "id": "Fuzzing",
+          "message": "0/10: project is not fuzzed"
+        },
+        {
+          "id": "Pinned-Dependencies",
+          "message": "3/10: dependency not pinned by hash detected -- score normalized to 3"
+        },
+        {
+          "id": "SAST",
+          "message": "0/10: SAST tool is not run on all commits -- score normalized to 0"
+        },
+        {
+          "id": "Security-Policy",
+          "message": "0/10: security policy file not detected"
+        },
+        {
+          "id": "Signed-Releases",
+          "message": "0/10: Project has not signed or included provenance with any releases."
+        },
+        {
+          "id": "Vulnerabilities",
+          "message": "0/10: 20 existing vulnerabilities detected"
+        }
+      ],
+      "tool": "OpenSSF Scorecard"
+    }
+  ]
+}
