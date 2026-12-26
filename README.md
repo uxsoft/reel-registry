@@ -8,7 +8,13 @@ Every version is checked by this registry's CI before mise can install it (see [
 
 ## Setup
 
-Add this registry to your global mise config, `~/.config/mise/config.toml`:
+```sh
+mise settings add aqua.registries https://github.com/uxsoft/reel-registry
+mise use -g aqua:reel && reel setup
+```
+
+The first line comes first because mise finds `aqua:reel` only through this registry. `reel setup` then adds the hooks. In
+the end your global mise config, `~/.config/mise/config.toml`, has these lines, which you can also add by hand:
 
 ```toml
 [settings]
@@ -19,16 +25,9 @@ postinstall   = "reel desktop sync"
 postuninstall = "reel desktop sync"
 ```
 
-Or from the command line:
-
-```sh
-mise settings add aqua.registries https://github.com/uxsoft/reel-registry
-```
-
 The hooks run the `reel` helper, which creates and removes `.desktop` files and icons on Linux, and the `.app` in
 `~/Applications` on macOS. Without the hooks, the apps still install, but you start them from the install
-directory. `reel` isn't released yet. Once it is, `mise use -g aqua:reel` and then `reel setup` add both
-sections for you.
+directory.
 
 ## Use
 
@@ -61,6 +60,8 @@ installs the app twice.
 | `disktree` | [tobi/disktree](https://github.com/tobi/disktree) | ✓ | ✓ |
 | `girard` | [uxsoft/girard-rs](https://github.com/uxsoft/girard-rs) | ✓ | ✓ |
 | `steam-in-rust` | [madonchik123/SteamInRust](https://github.com/madonchik123/SteamInRust) | registry build | ✓ |
+
+The helper, `reel` ([uxsoft/reel](https://github.com/uxsoft/reel)), is listed here too, for the same two platforms.
 
 "Registry build" means upstream doesn't ship that platform, so this registry builds it from upstream's source: see
 [Registry builds](#registry-builds). It isn't an official upstream build. linux-arm64 isn't supported.
