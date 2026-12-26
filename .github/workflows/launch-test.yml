@@ -6,7 +6,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
-    env: { GITHUB_TOKEN: "${{ github.token }}", MISE_MINIMUM_RELEASE_AGE: 0s, MISE_YES: 1 }
+    env: { GITHUB_TOKEN: "${{ github.token }}", MISE_MINIMUM_RELEASE_AGE: 0s, MISE_YES: 1, MISE_USE_VERSIONS_HOST: "0" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: runner.os == 'Linux'
