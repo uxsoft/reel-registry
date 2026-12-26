@@ -61,12 +61,16 @@ installs the app twice.
 | `girard` | [uxsoft/girard-rs](https://github.com/uxsoft/girard-rs) | ✓ | ✓ |
 | `steam-in-rust` | [madonchik123/SteamInRust](https://github.com/madonchik123/SteamInRust) | registry build | ✓ |
 
-Two command-line programs are listed here too, for the same two platforms. They get no launcher:
+Three command-line programs are listed here too. They get no launcher:
 
-| Name | Upstream | Command |
-|---|---|---|
-| `mc-rs` | [uxsoft/mc-rs](https://github.com/uxsoft/mc-rs), a terminal file manager | `mc` |
-| `reel` | [uxsoft/reel](https://github.com/uxsoft/reel), the helper | `reel` |
+| Name | Upstream | Commands | linux-x64 | macos-arm64 |
+|---|---|---|---|---|
+| `mc-rs` | [uxsoft/mc-rs](https://github.com/uxsoft/mc-rs), a terminal file manager | `mc` | ✓ | ✓ |
+| `reel` | [uxsoft/reel](https://github.com/uxsoft/reel), the helper | `reel` | ✓ | ✓ |
+| `spool` | [uxsoft/rattle](https://github.com/uxsoft/rattle), a toolchain manager for the Rattle language | `spool`, `rattle`, `coil`, `rattle-format`, `antt` | ✓ | - |
+
+spool alone has no toolchain yet: `spool default stable` downloads one, with `rattle` and `coil`. This registry scans spool, not
+the toolchains.
 
 If Midnight Commander is installed as well, `mc` starts mc-rs in shells where mise is active.
 
@@ -121,7 +125,7 @@ Open a PR that adds `pkgs/<owner>/<repo>/` with these files:
 2. `pkg.yaml`, listing that version.
 3. `reel.toml`, which tells reel where the `.desktop` file, the icons and the `.app` are. If the program has an argument
    that prints something and exits without opening a window, name it, so that the scan can start the program:
-   `[scan]` with `version_args = ["--version"]`. Only command-line programs such as `reel` and `mc-rs` have no `reel.toml`. The scan
+   `[scan]` with `version_args = ["--version"]`. Only command-line programs such as `reel`, `mc-rs` and `spool` have no `reel.toml`. The scan
    starts them with `--version`. If the app doesn't run on Ubuntu 22.04, add `ubuntu = "24.04"` to `[scan]`: the scan then
    tests it there.
 4. If upstream ships no Linux desktop files, `files/<app>.desktop` and an icon, with their sources noted.
