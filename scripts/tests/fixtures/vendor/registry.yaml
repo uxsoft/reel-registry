@@ -27,7 +27,7 @@ packages:
         files:
           - name: app
             src: App.app/Contents/MacOS/App
-            link: ../../../bin/app
+            link: bin/app
     version_constraint: Version in []
     version_overrides:
       - version_constraint: Version in ["app-1.0.0"]

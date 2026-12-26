@@ -281,7 +281,7 @@ def make_plan(candidate, pkg, candidate_sha256):
             if file is None or file["url"] != a["url"]:
                 a["error"] = f"the recipe expects {a['url']}, but the vendor has {file and file['url']}"
             else:
-                a["sha256"], a["checksum_url"] = file["sha256"], checksum and checksum["url"]
+                a["sha256"], a["checksum_url"], a["checksum_name"] = file["sha256"], checksum and checksum["url"], "SHA256SUMS"
         elif a["name"] not in assets:
             a["error"] = f"upstream didn't publish {a['name']}"
         else:

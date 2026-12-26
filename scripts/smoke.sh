@@ -88,16 +88,21 @@ check_linux() {
   echo "$count program files fit this system"
 }
 
-# When a recipe renames the program, mise puts a link with the new name next to it, inside the
-# .app. The bundle's signature doesn't allow added files, so check a copy without that link.
+# When a recipe renames the program, mise puts a link with the new name next to it or in a
+# folder there, inside the .app. The bundle's signature doesn't allow added files, so check a
+# copy without that link.
 check_signature() {
-  local signed="$1"
+  local signed="$1" app
   local -a team=()
   if [[ "$1" == *.app/Contents/MacOS/* ]]; then
+    app="${1%%.app/*}.app"
     signed="$work/signed.app"
     rm -rf "$signed"
-    cp -R "${1%/Contents/MacOS/*}" "$signed"
-    if [ -L "$1" ]; then rm "$signed/Contents/MacOS/$(basename "$1")"; fi
+    cp -R "$app" "$signed"
+    if [ -L "$1" ]; then
+      rm "$signed/${1#"$app"/}"
+      rmdir "$(dirname "$signed/${1#"$app"/}")" 2>/dev/null || true # if it was only for the link
+    fi
   fi
   if [ -n "${APPLE_TEAM:-}" ]; then
     team=(--deep --strict "-R=anchor apple generic and certificate leaf[subject.OU] = \"$APPLE_TEAM\"")
@@ -129,8 +134,6 @@ start() {
   if [ "$(uname -s)" = Linux ]; then
     check_linux "$dir"
   else
-    # A link outside the .app leads to the program inside it.
-    if [[ "$program" != *.app/Contents/MacOS/* ]]; then program=$(readlink -f "$program"); fi
     lipo -archs "$program" | grep -qw arm64 || fail "the program has no arm64 code"
     check_signature "$program"
   fi
