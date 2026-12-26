@@ -38,8 +38,11 @@ install_mise() {
 install_libraries() {
   if command -v apt-get >/dev/null; then
     export DEBIAN_FRONTEND=noninteractive
+    local gtk=libgtk-3-0 alsa=libasound2
     apt-get update -q
-    apt-get install -y -q --no-install-recommends ca-certificates curl libgtk-3-0 libnss3 libasound2 libgbm1 libegl1 \
+    # The names since Ubuntu 24.04.
+    if apt-cache show libasound2t64 >/dev/null 2>&1; then gtk=libgtk-3-0t64 alsa=libasound2t64; fi
+    apt-get install -y -q --no-install-recommends ca-certificates curl "$gtk" libnss3 "$alsa" libgbm1 libegl1 \
       libgl1 libxkbcommon0 libxkbcommon-x11-0 libxcb1 libwayland-client0 libwayland-egl1 libfontconfig1 libdbus-1-3 libvulkan1 >/dev/null
   elif command -v pacman >/dev/null; then
     pacman -Syu --noconfirm --needed ca-certificates curl gtk3 nss alsa-lib mesa libglvnd libxkbcommon libxkbcommon-x11 \
@@ -83,10 +86,32 @@ check_linux() {
     [ "$(elf_machine "$file")" = "$want" ] || fail "$file is for another architecture"
     out=$(ldd "$file" 2>&1 || true)
     if grep -E "version \`.*' not found" <<<"$out"; then fail "$file needs a newer system library"; fi
-    if grep "not found" <<<"$out"; then echo "::warning::$file needs libraries that this container lacks"; fi
+    if grep "not found" <<<"$out"; then
+      if [ -n "${MISSING_IS_FATAL:-}" ]; then fail "$file needs a library that this system doesn't have"; fi
+      echo "::warning::$file needs libraries that this container lacks"
+    fi
   done < <(find "$1" -type f \( -perm -u+x -o -name '*.so*' \) -print0)
   [ "$count" -gt 0 ] || fail "no program found"
   echo "$count program files fit this system"
+}
+
+is_appimage() { [ "$(od -An -tx1 -j8 -N3 "$1" | tr -d ' \n')" = 414902 ]; }
+
+# An AppImage's own program is static, so ldd says nothing about it. This checks its contents.
+# What it needs from the system besides install_libraries is in reel's README.
+check_appimage() {
+  if command -v apt-get >/dev/null; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends libwebkit2gtk-4.1-0 \
+      libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 >/dev/null
+  else
+    pacman -S --noconfirm --needed webkit2gtk-4.1 gstreamer gst-plugins-base-libs >/dev/null
+  fi
+  rm -rf "$work/appimage"
+  mkdir "$work/appimage"
+  (cd "$work/appimage" && "$1" --appimage-extract >/dev/null)
+  local libraries
+  libraries=$(find "$work/appimage" -name '*.so*' -printf '%h\n' | sort -u | paste -sd:)
+  LD_LIBRARY_PATH="$libraries" MISSING_IS_FATAL=1 check_linux "$work/appimage"
 }
 
 # When a recipe renames the program, mise puts a link with the new name next to it, inside the
@@ -136,7 +161,9 @@ start() {
   if [ "$(uname -s)" = Darwin ] && [ -n "${COMMAND_FILE:-}" ]; then write_command "$dir"; fi
   program=$(mise which "$PROGRAM")
   echo "program: $program"
-  if [ "$(uname -s)" = Linux ]; then
+  if [ "$(uname -s)" = Linux ] && is_appimage "$program"; then
+    check_appimage "$program"
+  elif [ "$(uname -s)" = Linux ]; then
     check_linux "$dir"
   else
     local binary="$program"

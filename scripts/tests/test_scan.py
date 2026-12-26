@@ -4,6 +4,8 @@ import hashlib
 import io
 import json
 import pathlib
+import struct
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -42,6 +44,56 @@ def plan():
 
 def passing(plan):
     return [scan.result(i, "pass", "ok") for i in scan.expected_checks(plan)]
+
+
+class AppImage(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = pathlib.Path(folder.name)
+        self.a = {"platform": "linux/amd64", "format": "raw", "files": ["app"]}
+
+    def appimage(self):
+        """A program of 64 + 2 * 64 bytes, and then the file system."""
+        source, image = self.dir / "source", self.dir / "image"
+        (source / "bin").mkdir(parents=True)
+        (source / "bin/app").write_bytes(b"\x7fELF program")
+        (source / "bin/copy").write_bytes(b"\x7fELF program")
+        (source / "AppRun").write_text("#!/bin/sh")
+        (source / "link").symlink_to("/etc/passwd")
+        subprocess.run(["mksquashfs", source, image, "-quiet", "-no-progress", "-comp", "zstd"], check=True, capture_output=True)
+        header = bytearray(64 + 128)
+        header[:11] = b"\x7fELF\x02\x01\x01\x00AI\x02"
+        struct.pack_into("<Q", header, 0x28, 64)
+        struct.pack_into("<HH", header, 0x3A, 64, 2)
+        path = self.dir / "archive"
+        path.write_bytes(header + image.read_bytes())
+        return path
+
+    def test_its_contents_are_unpacked(self):
+        path = self.appimage()
+        tree = scan.unpack({"package": "a/b"}, self.a, path, self.dir / "tree")
+        self.assertEqual((tree / "app").read_bytes(), path.read_bytes())
+        self.assertEqual((tree / "appimage/AppRun").read_text(), "#!/bin/sh")
+        self.assertEqual(scan.appimage_programs(tree), ["appimage/bin/app"])
+        with self.assertRaisesRegex(scan.ScanError, "is missing"):
+            scan.inside(tree, "appimage/link")
+
+    def test_limits(self):
+        path = self.appimage()
+        for limit in ("MAX_FILES", "MAX_TREE"):
+            with mock.patch.object(scan, limit, 3), self.assertRaisesRegex(scan.ScanError, "size limit"):
+                scan.unpack({"package": "a/b"}, self.a, path, self.dir / limit)
+
+    def test_other_files_are_refused(self):
+        path = self.dir / "archive"
+        path.write_bytes(b"\x7fELF" + b"x" * 100)
+        with self.assertRaisesRegex(scan.ScanError, "not supported"):
+            scan.unpack({"package": "a/b"}, self.a, path, self.dir / "tree")
+        broken = self.appimage()
+        broken.write_bytes(broken.read_bytes()[:192] + b"nope")
+        with self.assertRaisesRegex(scan.ScanError, "no squashfs"):
+            scan.unpack({"package": "a/b"}, self.a, broken, self.dir / "tree")
 
 
 class Verdict(unittest.TestCase):
@@ -346,6 +398,14 @@ class VirusTotal(unittest.TestCase):
 
 
 class Record(unittest.TestCase):
+    def test_an_app_can_need_a_newer_ubuntu(self):
+        def systems(ubuntu):
+            return [leg["system"] for leg in scan.smoke_legs({"ubuntu": ubuntu, "archives": [{"platform": "linux/amd64"}]})]
+
+        self.assertEqual(systems(scan.ubuntu_of({"scan": {"ubuntu": "24.04"}})), ["ubuntu:24.04", "archlinux:latest"])
+        for sidecar in (None, {}, {"scan": {"version_args": ["--version"]}}):
+            self.assertEqual(systems(scan.ubuntu_of(sidecar)), ["ubuntu:22.04", "archlinux:latest"])
+
     def test_smoke_outcome_comes_from_the_jobs(self):
         jobs = [{"name": "smoke linux/amd64 ubuntu:22.04", "conclusion": "success", "html_url": "u"},
                 {"name": "smoke linux/amd64 archlinux:latest", "conclusion": "failure", "html_url": "u"}]  # fmt: skip
