@@ -2,7 +2,8 @@
 """Opens one version-bump PR per app when upstream releases a version the allow-list
 doesn't approve yet, and starts the checks on it. Run by .github/workflows/watch.yml.
 
-It walks pkgs/**/registry.yaml, so adding a recipe is enough to have it watched. It never
+It walks pkgs/**/registry.yaml, so adding a recipe is enough to have it watched. For an app
+that isn't on GitHub, vendor.py first makes a release out of the vendor's version. This never
 edits a recipe: the PR only adds candidates/<owner>/<repo>/<version>.json (see
 schema/candidate.schema.json).
 
@@ -46,6 +47,7 @@ MAX_WAIT_SECONDS = 60
 # the version_overrides entry that explains a yank.
 # The list is empty once every approved version was yanked.
 APPROVED = re.compile(r'^Version in \[(?:"[^"]+"(?:, "[^"]+")*)?\]\Z')
+APPROVED_ENTRY = re.compile(r'^Version in \["[^"]+"(?:, "[^"]+")*\]\Z')
 YANKED = re.compile(r'^Version == "[^"]+"\Z')
 QUOTED = re.compile(r'"([^"]+)"')
 SEMVER = re.compile(
@@ -95,6 +97,7 @@ def parse_version(tag, prefix=""):
 @dataclasses.dataclass
 class Recipe:
     package: str
+    repo: str  # where the releases are, the same as package unless it comes from vendor.py
     alias: str
     approved: Version | None  # the newest one, None when every version was yanked
     yanked: set  # tags
@@ -148,20 +151,27 @@ def parse_recipe(pkg, sidecar, registry_repo):
     for key in ("version_filter", "version_source"):
         if pkg.get(key):
             raise WatchError(f"{key} is not supported by the watcher")
+    package = pkg.get("name") or f"{owner}/{repo}"
+    if package != f"{owner}/{repo}" and f"{owner}/{repo}" != registry_repo:
+        raise WatchError(f"name {package!r} must be the upstream repo, or the releases must be in {registry_repo}")
+    if package.count("/") != 1 or not all(NAME.match(part) for part in package.split("/")):
+        raise WatchError(f"invalid name {package!r}")
     prefix = pkg.get("version_prefix") or ""
     constraint = pkg.get("version_constraint", "")
     if not APPROVED.match(constraint):
         raise WatchError(f"version_constraint {constraint!r} is not in the allow-list form")
-    approved = {tag: parse_version(tag, prefix) for tag in QUOTED.findall(constraint)}
+    overrides = [o.get("version_constraint", "") for o in pkg.get("version_overrides") or []]
+    constraints = [constraint, *(c for c in overrides if APPROVED_ENTRY.match(c))]
+    approved = {tag: parse_version(tag, prefix) for c in constraints for tag in QUOTED.findall(c)}
     if None in approved.values():
-        raise WatchError(f"version_constraint {constraint!r} lists a tag that isn't semver")
-    yanks = [o.get("version_constraint", "") for o in pkg.get("version_overrides") or []]
-    yanked = {QUOTED.findall(c)[0] for c in yanks if YANKED.match(c)}
+        raise WatchError(f"the allow-list holds a tag that isn't semver: {', '.join(t for t, v in approved.items() if v is None)}")
+    yanked = {QUOTED.findall(c)[0] for c in overrides if YANKED.match(c)}
     if not approved and not yanked:
         raise WatchError("version_constraint is empty, but no version is yanked")
     aliases = pkg.get("aliases") or []
     return Recipe(
-        package=f"{owner}/{repo}",
+        package=package,
+        repo=f"{owner}/{repo}",
         alias=aliases[0]["name"] if aliases else repo,
         approved=max(approved.values(), key=lambda v: v.key, default=None),
         yanked=yanked,
@@ -187,11 +197,12 @@ def candidate_releases(recipe, releases):
     return sorted(found, key=lambda f: f[0].key)
 
 
-def build_candidate(recipe, newer, chosen, commit):
-    """The candidate metadata for the chosen entry of newer."""
+def build_candidate(recipe, newer, chosen, commit, vendor=None):
+    """The candidate metadata for the chosen entry of newer. vendor is what vendor.py wrote
+    into the release: the files and the values for the recipe's variables."""
     version, release, prerelease = chosen
     tag = release["tag_name"]
-    return {
+    candidate = {
         "schema": 1,
         "package": recipe.package,
         "alias": recipe.alias,
@@ -200,7 +211,7 @@ def build_candidate(recipe, newer, chosen, commit):
         "tag": tag,
         "commit": commit,
         "prerelease": prerelease,
-        "release_url": f"https://github.com/{recipe.package}/releases/tag/{urllib.parse.quote(tag, safe='')}",
+        "release_url": f"https://github.com/{recipe.repo}/releases/tag/{urllib.parse.quote(tag, safe='')}",
         "published_at": release["published_at"],
         "gap_platforms": recipe.gap_platforms,
         # For information: approving new_version doesn't approve these.
@@ -219,6 +230,9 @@ def build_candidate(recipe, newer, chosen, commit):
             key=lambda a: a["name"],
         ),
     }
+    if vendor:
+        candidate["vendor"] = {"vars": vendor["vars"], "files": vendor["files"]}
+    return candidate
 
 
 def render(candidate):
@@ -247,10 +261,18 @@ def marker_of(content):
 
 
 def body_of(c, path):
-    rows = [
-        ("Package", f"[{c['package']}](https://github.com/{c['package']})"),
-        ("Upstream tag", f"[{c['tag']}]({c['release_url']})" + (" (pre-release)" if c["prerelease"] else "")),
-        ("Commit", f"[{c['commit']}](https://github.com/{c['package']}/commit/{c['commit']})"),
+    vendor, tag = c.get("vendor"), f"[{c['tag']}]({c['release_url']})" + (" (pre-release)" if c["prerelease"] else "")
+    if vendor:
+        assets = [{"name": f["url"], "size": f["size"], "digest": f"sha256:{f['sha256']}"} for f in vendor["files"]]
+        rows = [("Package", code(c["package"])), ("Checksums", tag)]
+    else:
+        assets = c["assets"]
+        rows = [
+            ("Package", f"[{c['package']}](https://github.com/{c['package']})"),
+            ("Upstream tag", tag),
+            ("Commit", f"[{c['commit']}](https://github.com/{c['package']}/commit/{c['commit']})"),
+        ]
+    rows += [
         ("Published", c["published_at"]),
         ("Gap builds", ", ".join(c["gap_platforms"]) or "none"),
         ("Skipped versions", ", ".join(code(v) for v in c["skipped_versions"][:50]) or "none"),
@@ -263,14 +285,14 @@ def body_of(c, path):
         "|---|---|",
         *(f"| {k} | {v} |" for k, v in rows),
         "",
-        "### Release assets",
+        "### Files from the vendor" if vendor else "### Release assets",
         "",
         "| Asset | Size (bytes) | Digest |",
         "|---|---|---|",
-        *(f"| {code(a['name'])} | {a['size']} | {code(a['digest'] or '')} |" for a in c["assets"][:100]),
+        *(f"| {code(a['name'])} | {a['size']} | {code(a['digest'] or '')} |" for a in assets[:100]),
     ]
-    if len(c["assets"]) > 100:
-        lines += ["", f"…and {len(c['assets']) - 100} more, listed in the file."]
+    if len(assets) > 100:
+        lines += ["", f"…and {len(assets) - 100} more, listed in the file."]
     lines += ["", "Closing this PR rejects the version. The watcher won't propose it again and falls back to the next older one.", "", marker_of(render(c))]
     return "\n".join(lines)
 
@@ -390,6 +412,18 @@ class GitHub:
     def get(self, path, **kwargs):
         return self.request("GET", path, **kwargs)
 
+    def asset(self, url):
+        """A small JSON file of a release. It is public, so the token stays out of it."""
+        if not url.startswith("https://github.com/"):
+            raise WatchError(f"refusing to download {url!r}")
+        try:
+            status, _, raw = self._send("GET", url, None, {"User-Agent": "reel-registry-watch"})
+        except OSError as e:
+            raise WatchError(f"{url}: {e}") from e
+        if status != 200:
+            raise WatchError(f"{url}: HTTP {status}")
+        return raw
+
     def pages(self, path):
         page, items = 1, []
         while True:
@@ -400,9 +434,9 @@ class GitHub:
             page += 1
 
 
-def resolve_commit(gh, package, tag):
+def resolve_commit(gh, repo, tag):
     """The commit a tag points at now, following annotated tags."""
-    ref = gh.get(f"/repos/{package}/git/ref/tags/{urllib.parse.quote(tag, safe='')}", conditional=True)
+    ref = gh.get(f"/repos/{repo}/git/ref/tags/{urllib.parse.quote(tag, safe='')}", conditional=True)
     target = ref["object"]
     for _ in range(5):
         if not SHA.match(target["sha"]):
@@ -411,8 +445,25 @@ def resolve_commit(gh, package, tag):
             return target["sha"]
         if target["type"] != "tag":
             break
-        target = gh.get(f"/repos/{package}/git/tags/{target['sha']}", conditional=True)["object"]
+        target = gh.get(f"/repos/{repo}/git/tags/{target['sha']}", conditional=True)["object"]
     raise WatchError(f"tag {tag} doesn't point at a commit")
+
+
+def vendor_of(gh, recipe, release):
+    """What vendor.py published, for an app whose files aren't on GitHub. Else None."""
+    if recipe.package == recipe.repo:
+        return None
+    tag = release["tag_name"]
+    asset = next((a for a in release["assets"] if a["name"] == "vendor.json"), None)
+    if asset is None:
+        raise WatchError(f"the release {tag} has no vendor.json")
+    raw = gh.asset(asset["browser_download_url"])
+    if asset.get("digest") != f"sha256:{hashlib.sha256(raw).hexdigest()}":
+        raise WatchError(f"vendor.json of {tag} doesn't match GitHub's digest")
+    doc = json.loads(raw)
+    if (doc["package"], recipe.prefix + doc["version"]) != (recipe.package, tag):
+        raise WatchError(f"vendor.json of {tag} is for {doc['package']} {doc['version']}")
+    return doc
 
 
 # --- keeping the PR in line with upstream ---------------------------------------------
@@ -472,7 +523,7 @@ class Watcher:
 
     def check(self, recipe):
         """Handles one recipe and returns a line for the summary."""
-        releases = self.gh.get(f"/repos/{recipe.package}/releases?per_page=100", conditional=True)
+        releases = self.gh.get(f"/repos/{recipe.repo}/releases?per_page=100", conditional=True)
         newer = candidate_releases(recipe, releases)
         chosen, pr, notes = self.choose(recipe, newer)
         suffix = "".join(f" ({note})" for note in notes)
@@ -481,8 +532,8 @@ class Watcher:
                 self.close_others(recipe, None, None)
             current = f"up to date at {recipe.approved.text}" if recipe.approved else "every version is yanked, nothing to propose"
             return f"{current}{suffix}"
-        commit = resolve_commit(self.gh, recipe.package, chosen[1]["tag_name"])
-        candidate = build_candidate(recipe, newer, chosen, commit)
+        commit = resolve_commit(self.gh, recipe.repo, chosen[1]["tag_name"])
+        candidate = build_candidate(recipe, newer, chosen, commit, vendor_of(self.gh, recipe, chosen[1]))
 
         path = f"candidates/{recipe.package}/{candidate['new_version']}.json"
         branch = f"watch/{recipe.package}/{candidate['new_version']}"

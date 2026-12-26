@@ -26,9 +26,9 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
-      contents: write # push watch/** branches
+      contents: write # push watch/** branches, publish releases with a vendor's checksums
       pull-requests: write # open, update, label and close PRs
       actions: write # start lint, build and scan on the PR branch
     steps:
@@ -40,14 +40,23 @@ jobs:
           aqua_version: v2.66.7
         env:
           AQUA_GITHUB_TOKEN: ${{ github.token }}
+      - name: Look for new versions of apps that aren't on GitHub
+        run: ./scripts/vendor.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          WATCH_PACKAGE: ${{ inputs.package }}
+          WATCH_DRY_RUN: ${{ inputs.dry_run }}
       # Upstream responses from earlier runs. Unchanged ones answer 304, which is free.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: ${{ !cancelled() }} # one vendor's problem must not stop the others
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/watch.json
           key: watch-responses-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: watch-responses-
       - name: Check upstream releases
         id: watch
+        if: ${{ !cancelled() }}
         run: ./scripts/watch.py
         env:
           GITHUB_TOKEN: ${{ github.token }}

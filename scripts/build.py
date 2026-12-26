@@ -94,11 +94,7 @@ def lists_on_main(gh, package):
     path = f"/repos/{REPO}/contents/pkgs/{package}/registry.yaml?ref=main"
     text = base64.b64decode(gh.get(path)["content"]).decode()
     pkg = allowlist.package_of(allowlist.parse(text))
-    listed = allowlist.approved(pkg)
-    for override in pkg.get("version_overrides") or []:
-        if override.get("version_constraint", "").startswith("Version in"):
-            listed += allowlist.tags_in(override["version_constraint"])
-    return listed, allowlist.yanked(pkg)
+    return allowlist.all_approved(pkg), allowlist.yanked(pkg)
 
 
 def find_release(gh, tag):

@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "package": "acme.example/app",
+  "alias": "app",
+  "old_version": "1.0.0",
+  "new_version": "1.10.0",
+  "tag": "app-1.10.0",
+  "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "prerelease": false,
+  "release_url": "https://github.com/uxsoft/reel-registry/releases/tag/app-1.10.0",
+  "published_at": "2026-12-01T00:00:00Z",
+  "gap_platforms": [],
+  "skipped_versions": [],
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "size": 202,
+      "digest": "sha256:ee5dacbb7ef3aa7918a4addcdbdff550b67bd31d89caeba05e22b9e4783f6014",
+      "url": "https://github.com/uxsoft/reel-registry/releases/download/app-1.10.0/SHA256SUMS"
+    },
+    {
+      "name": "vendor.json",
+      "size": 641,
+      "digest": "sha256:21e63e4bf1ee7ec1cb13ac206818eb4fc772075285dbf70def359fcdd98f3063",
+      "url": "https://github.com/uxsoft/reel-registry/releases/download/app-1.10.0/vendor.json"
+    }
+  ],
+  "vendor": {
+    "vars": {
+      "macos_build": "2222222222222222222222222222222222222222"
+    },
+    "files": [
+      {
+        "platform": "linux/amd64",
+        "name": "app_1.10.0_amd64.deb",
+        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "size": 5,
+        "url": "https://vendor.example/apt/pool/main/a/app/app_1.10.0_amd64.deb"
+      },
+      {
+        "platform": "darwin/arm64",
+        "name": "App-2222222222222222222222222222222222222222.zip",
+        "sha256": "4a70fe9aa6436e02c2dea340fbd1e352e4ef2d8ce6ca52ad25d4b95471fc8bf2",
+        "size": 3,
+        "url": "https://vendor.example/mac/1.10.0/App-2222222222222222222222222222222222222222.zip"
+      }
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+app_id = "app"
+
+[linux.deb]
+file = "bin/app"
+program = "usr/bin/app"

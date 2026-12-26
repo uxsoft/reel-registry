@@ -1,0 +1,44 @@
+Package: app
+Version: 1.0.0
+Architecture: amd64
+Depends: libc6,
+ libgtk-3-0
+Filename: pool/main/a/app/app_1.0.0_amd64.deb
+Size: 5
+SHA256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+Package: app
+Version: 1.2.0
+Architecture: amd64
+Depends: libc6,
+ libgtk-3-0
+Filename: pool/main/a/app/app_1.2.0_amd64.deb
+Size: 5
+SHA256: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+
+Package: app
+Version: 1.10.0
+Architecture: amd64
+Depends: libc6,
+ libgtk-3-0
+Filename: pool/main/a/app/app_1.10.0_amd64.deb
+Size: 5
+SHA256: cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+
+Package: other
+Version: 9.0.0
+Architecture: amd64
+Depends: libc6,
+ libgtk-3-0
+Filename: pool/main/a/app/app_9.0.0_amd64.deb
+Size: 5
+SHA256: dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+
+Package: app
+Version: 8.0.0
+Architecture: arm64
+Depends: libc6,
+ libgtk-3-0
+Filename: pool/main/a/app/app_8.0.0_arm64.deb
+Size: 5
+SHA256: eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee

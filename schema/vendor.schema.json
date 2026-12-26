@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/uxsoft/reel-registry/main/schema/vendor.schema.json",
+  "title": "vendor.toml",
+  "description": "Where the vendor of an app that isn't on GitHub publishes new versions (pkgs/<owner>/<repo>/vendor.toml). scripts/vendor.py reads it. A version counts once both places have it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apt", "macos"],
+  "properties": {
+    "apt": {
+      "description": "The signed apt repository with the Linux .deb: suite stable, component main, amd64.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "package", "key", "fingerprint"],
+      "properties": {
+        "url": { "description": "The folder that holds dists/ and pool/.", "$ref": "#/$defs/https" },
+        "package": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.+-]+$" },
+        "key": {
+          "description": "The vendor's public signing key, next to vendor.toml.",
+          "type": "string",
+          "pattern": "^files/[A-Za-z0-9._-]+$"
+        },
+        "fingerprint": { "description": "Of the primary key. Nothing else may have signed the Release file.", "type": "string", "pattern": "^[0-9A-F]{40}$" }
+      }
+    },
+    "macos": {
+      "description": "The feed the macOS app updates itself from.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["feed", "kind", "team_id"],
+      "properties": {
+        "feed": { "$ref": "#/$defs/https" },
+        "kind": { "description": "squirrel: a RELEASES.json. sparkle: an appcast.xml.", "enum": ["squirrel", "sparkle"] },
+        "team_id": { "description": "The Apple team that must have signed the app.", "type": "string", "pattern": "^[A-Z0-9]{10}$" },
+        "vars": {
+          "description": "For each of the recipe's vars, a regular expression whose first group finds its value in the download address.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": { "type": "string", "pattern": "\\(" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "https": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+/[A-Za-z0-9._~/-]+$" }
+  }
+}

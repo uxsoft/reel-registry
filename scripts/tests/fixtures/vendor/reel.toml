@@ -1,0 +1,12 @@
+app_id = "app"
+
+[linux.deb]
+file = "app"
+program = "usr/bin/app"
+
+[linux.desktop]
+file = "deb/usr/share/applications/app.desktop"
+exec = "{install_dir}/deb/usr/bin/app"
+
+[macos]
+app = "App.app"

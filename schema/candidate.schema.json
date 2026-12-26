@@ -17,7 +17,7 @@
     "new_version": { "description": "The version to check, without the v.", "$ref": "#/$defs/version" },
     "tag": { "description": "The upstream tag as it is.", "$ref": "#/$defs/tag" },
     "commit": {
-      "description": "The commit the tag pointed at. Build and scan this commit, not the tag, which can move.",
+      "description": "The commit the tag pointed at (in this registry, for a vendor's app). Build and scan this commit, not the tag, which can move.",
       "type": "string",
       "pattern": "^[0-9a-f]{40,64}$"
     },
@@ -35,6 +35,36 @@
       "type": "array",
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/tag" }
+    },
+    "vendor": {
+      "description": "Only for an app whose vendor publishes it outside GitHub (vendor.toml). assets then belong to this registry's release, which holds only checksums.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vars", "files"],
+      "properties": {
+        "vars": {
+          "description": "Values for the recipe's template variables.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,100}$" }
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["platform", "name", "url", "sha256", "size"],
+            "properties": {
+              "platform": { "enum": ["linux/amd64", "darwin/arm64"] },
+              "name": { "type": "string", "pattern": "^[A-Za-z0-9._+-]+$" },
+              "url": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+/[A-Za-z0-9._~/+-]+$" },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "size": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
     },
     "assets": {
       "type": "array",

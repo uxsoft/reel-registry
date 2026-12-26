@@ -2,6 +2,7 @@
 # Validates every pkgs/<owner>/<repo>/reel.toml:
 #   1. against schema/reel.schema.json (paths confined, no URLs, only known variables);
 #      the samples in schema/tests/ check the schema itself;
+#      Also every vendor.toml, against schema/vendor.schema.json;
 #   2. every registry_file exists next to the sidecar and is a regular file, not a link.
 # Needs check-jsonschema on PATH (CI: pipx run check-jsonschema==<pinned>), or set
 # CHECK_JSONSCHEMA to the command to run.
@@ -15,6 +16,9 @@ if [ "${#sidecars[@]}" -eq 0 ]; then
 fi
 
 check() { ${CHECK_JSONSCHEMA:-check-jsonschema} --schemafile schema/reel.schema.json "$@"; }
+
+mapfile -t vendors < <(find pkgs -name vendor.toml -type f | sort)
+${CHECK_JSONSCHEMA:-check-jsonschema} --schemafile schema/vendor.schema.json schema/tests/vendor.toml ${vendors[@]+"${vendors[@]}"}
 
 check "${sidecars[@]}" schema/tests/valid/*.toml
 

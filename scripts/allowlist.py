@@ -4,6 +4,10 @@
   allowlist.py add  <recipe> <tag>   approve a scanned tag
   allowlist.py yank <recipe> <tag>   withdraw a tag, with an error_message for its users
 
+Some recipes have template variables whose values differ per version, such as a build id in the
+download address. There, each approved tag gets a version_overrides entry of its own, which sets
+them. "add" then needs those values, so only approve.py can do it.
+
 It edits the text, so comments and layout survive, and then compares the parsed YAML before
 and after: anything but the intended change is an error. Needs yq (mikefarah) on PATH.
 """
@@ -16,6 +20,7 @@ import subprocess
 import sys
 
 TAG = re.compile(r"^[0-9A-Za-z._/+-]+\Z", re.ASCII)
+VALUE = re.compile(r"^[0-9A-Za-z._-]{1,100}\Z", re.ASCII)
 # A constraint line holding a list of tags, also as the first key of a version_overrides entry.
 LIST_LINE = re.compile(
     r'^(?P<head> *(?:- )?version_constraint: )Version in \[(?P<tags>(?:"[^"\n]+"(?:, "[^"\n]+")*)?)\](?P<tail>[ \t]*(?:#.*)?)$',
@@ -41,6 +46,12 @@ def package_of(doc):
     return doc["packages"][0]
 
 
+def package_name(pkg):
+    """The recipe's folder under pkgs/. An app from outside GitHub has a name of its own, and
+    repo_owner/repo_name then say where its releases are (vendor.py)."""
+    return pkg.get("name") or f"{pkg['repo_owner']}/{pkg['repo_name']}"
+
+
 def tags_in(constraint):
     """The tags of a Version in [...] or Version == "..." constraint."""
     return re.findall(r'"([^"]+)"', constraint)
@@ -52,6 +63,17 @@ def constraint_of(tags):
 
 def approved(pkg):
     return tags_in(pkg.get("version_constraint", ""))
+
+
+def all_approved(pkg):
+    """Also the tags that version_overrides entries approve."""
+    overrides = [o for o in pkg.get("version_overrides") or [] if o.get("version_constraint", "").startswith("Version in")]
+    return [tag for holder in (pkg, *overrides) for tag in approved(holder)]
+
+
+def vars_of(pkg):
+    """The names of the template variables that need a value per version."""
+    return {v["name"] for v in pkg.get("vars") or []}
 
 
 def yanked(pkg):
@@ -71,8 +93,7 @@ def version_of(pkg, tag):
 
 
 def yank_message(pkg, tag):
-    package = f"{pkg['repo_owner']}/{pkg['repo_name']}"
-    path = scan_path(package, version_of(pkg, tag))
+    path = scan_path(package_name(pkg), version_of(pkg, tag))
     return f"{pkg['aliases'][0]['name']} {tag} was yanked by reel-registry: see {path}"
 
 
@@ -82,7 +103,29 @@ def verified(text, expected):
     return text
 
 
-def add(text, tag):
+def insert_entry(text, lines):
+    """Adds a version_overrides entry above the catch-all."""
+    matches = list(CATCH_ALL.finditer(text))
+    if not matches:
+        raise AllowListError("no catch-all entry found")
+    last = matches[-1]
+    # Go above the comment that belongs to the catch-all.
+    start = last.start()
+    while start and (line := text[text.rfind("\n", 0, start - 1) + 1 : start]).lstrip().startswith("#"):
+        start -= len(line)
+    entry = "".join(f"{last['indent']}{'  ' if i else '- '}{line}\n" for i, line in enumerate(lines))
+    return text[:start] + entry + text[start:]
+
+
+def remove_entry(text, tag):
+    """Removes the version_overrides entry that approves only this tag."""
+    entry = re.compile(
+        rf"^(?P<indent> +)- version_constraint: {re.escape(constraint_of([tag]))}[ \t]*\n(?:(?P=indent) +.*\n)*", re.M
+    )
+    return entry.sub("", text)
+
+
+def add(text, tag, values=None):
     if not TAG.match(tag):
         raise AllowListError(f"invalid tag {tag!r}")
     doc = parse(text)
@@ -90,9 +133,22 @@ def add(text, tag):
     if tag in yanked(pkg):
         raise AllowListError(f"{tag} is yanked")
     tags = approved(pkg)
-    if tag in tags:
+    if tag in all_approved(pkg):
         return text
+    values = values or {}
+    if set(values) != vars_of(pkg) or not all(VALUE.match(v) for v in values.values()):
+        raise AllowListError(f"{tag} needs values for {sorted(vars_of(pkg))}, got {sorted(values)}")
     expected = copy.deepcopy(doc)
+    if values:
+        entry = {
+            "version_constraint": constraint_of([tag]),
+            "vars": [{"name": name, "default": value} for name, value in sorted(values.items())],
+        }
+        package_of(expected)["version_overrides"].insert(-1, entry)
+        lines = [f"version_constraint: {entry['version_constraint']}", "vars:"]
+        for v in entry["vars"]:
+            lines += [f"  - name: {v['name']}", f"    default: {json.dumps(v['default'])}"]
+        return verified(insert_entry(text, lines), expected)
     package_of(expected)["version_constraint"] = constraint_of([*tags, tag])
 
     def edit(match):
@@ -117,6 +173,10 @@ def yank(text, tag):
         raise AllowListError(f"{tag} is not approved, so there is nothing to yank")
     for holder in holders:
         left = [t for t in approved(holder) if t != tag]
+        if not left and holder is not new and holder.get("vars"):
+            overrides.remove(holder)
+            text = remove_entry(text, tag)
+            continue
         if not left and holder is not new:
             # Lint needs at least one tag here, and removing the block is a human's decision.
             raise AllowListError(f"{tag} is the only version of a format-change entry, remove that entry by hand")
@@ -126,19 +186,8 @@ def yank(text, tag):
     text = LIST_LINE.sub(
         lambda m: f"{m['head']}{constraint_of([t for t in tags_in(m['tags']) if t != tag])}{m['tail']}", text
     )
-    matches = list(CATCH_ALL.finditer(text))
-    if not matches:
-        raise AllowListError("no catch-all entry found")
-    last = matches[-1]
-    # Go above the comment that belongs to the catch-all.
-    start = last.start()
-    while start and (line := text[text.rfind("\n", 0, start - 1) + 1 : start]).lstrip().startswith("#"):
-        start -= len(line)
-    entry = (
-        f'{last["indent"]}- version_constraint: Version == "{tag}"\n'
-        f'{last["indent"]}  error_message: {json.dumps(message, ensure_ascii=False)}\n'
-    )
-    return verified(text[:start] + entry + text[start:], expected)
+    lines = [f'version_constraint: Version == "{tag}"', f"error_message: {json.dumps(message, ensure_ascii=False)}"]
+    return verified(insert_entry(text, lines), expected)
 
 
 def main(argv):

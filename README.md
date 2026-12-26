@@ -95,9 +95,11 @@ registry.yaml                          # generated from pkgs/**/registry.yaml: d
 pkgs/<owner>/<repo>/registry.yaml      # aqua package definition, including the alias and the allow-list
 pkgs/<owner>/<repo>/pkg.yaml           # versions to test-install
 pkgs/<owner>/<repo>/reel.toml          # desktop integration for the reel helper (schema/reel.schema.json)
+pkgs/<owner>/<repo>/vendor.toml        # only for an app that isn't on GitHub: where its vendor publishes it (schema/vendor.schema.json)
 pkgs/<owner>/<repo>/files/             # desktop files the registry supplies when upstream has none
 candidates/<owner>/<repo>/<version>.json  # a version being checked, written by the watcher (schema/candidate.schema.json)
 scans/<owner>/<repo>/<version>.json    # scan record of an approved version (schema/scan.schema.json)
+scripts/vendor.py                      # turns a vendor's new version into a release of this repo, before the watcher runs
 scripts/watch.py                       # the release watcher, run hourly by .github/workflows/watch.yml
 builds/<owner>/<repo>/build.sh          # builds the platforms upstream doesn't ship
 scripts/build.py                       # plans and publishes those builds (build.yml)
@@ -128,13 +130,15 @@ Lint checks:
 - that the root `registry.yaml` is up to date
 - the aqua schema and policies
 - the alias and allow-list rules
-- the `reel.toml` schema
+- the `reel.toml` and `vendor.toml` schemas
 - `desktop-file-validate`
 - the workflows, with actionlint, and the scripts in `builds/`, with shellcheck
 - the unit tests in `scripts/tests`, and the schemas of `candidates/` and `scans/`
 
 A maintainer reviews and merges new recipes. After that, the app is watched automatically: see
 [How new versions are picked up](#how-new-versions-are-picked-up).
+
+For an app that isn't on GitHub, see [Apps from their vendor](#apps-from-their-vendor).
 
 To try a recipe locally:
 
@@ -191,12 +195,12 @@ The watcher starts `scan.yml` on each version-bump PR. It downloads every platfo
 | Check | Blocks the version when |
 |---|---|
 | `checksum` | upstream's checksum file is missing or doesn't match |
-| `provenance` | a published attestation, cosign signature or SLSA provenance doesn't verify. Publishing none is only a warning. |
+| `provenance` | a published attestation, cosign signature or SLSA provenance doesn't verify. Publishing none is only a warning. For a vendor's `.deb`: the vendor's signed apt index gives another sha256. |
 | `gap-build` | our own build is missing, or was made from another commit than the candidate's |
 | `virustotal` | any engine calls an archive or program malicious |
 | `clamav`, `yara` | anything matches |
 | `files` | the program, `.desktop` file, icons or `.app` are missing or invalid |
-| `smoke` | `mise install` fails in Ubuntu 22.04, Arch or macOS, or the program doesn't fit the system |
+| `smoke` | `mise install` fails in Ubuntu 22.04, Arch or macOS, or the program doesn't fit the system. For a vendor's macOS app: Apple's signature isn't from the vendor's team. |
 | `osv`, `cargo-audit`, `scorecard` | never, they only warn |
 
 A blocking check that couldn't run also blocks. Then `approve.yml` takes over:
@@ -230,6 +234,32 @@ gh workflow run scan.yml --ref <PR branch> -f candidate=candidates/<owner>/<repo
 
 `scan.yml` needs the repository secret `VIRUSTOTAL_API_KEY` (a free account is enough). Without it every version is
 blocked. Files that VirusTotal doesn't know are uploaded to it, which makes them available to its customers.
+
+## Apps from their vendor
+
+Some vendors publish their app on their own server. mise can only list versions that are GitHub releases, so this registry
+publishes one for each new version, named `<alias>-<version>`. It holds none of the vendor's files, only their checksums:
+
+- `SHA256SUMS`: mise downloads the app from the vendor and compares it with this. If the vendor replaces a file later, the
+  install fails.
+- `vendor.json`: the addresses, and the values of the recipe's `vars` for this version.
+
+`scripts/vendor.py` does this at the start of each `watch.yml` run. It takes the newest version that both of these have:
+
+- **Linux:** the vendor's apt repository. Its signature must come from the key in the recipe's `files/`, whose fingerprint
+  `vendor.toml` pins. The sha256 of the `.deb` comes from the signed index.
+- **macOS:** the feed that the app updates itself from. It has no sha256, so the file is downloaded once to work it out. The
+  scan then checks that Apple's signature is from the team in `vendor.toml`.
+
+From there on the version is proposed, scanned and approved like any other. The differences:
+
+- The recipe has a `name` of its own, `<vendor's domain>/<app>`, and `repo_owner`/`repo_name` name this registry, because its releases are here.
+- If the recipe has `vars`, each approved tag gets its own `version_overrides` entry with their values, and the list in
+  `version_constraint` stays empty.
+- mise can't unpack a `.deb`. The recipe saves it as it is (`format: raw`), and `[linux.deb]` in `reel.toml` tells reel 0.2.0
+  or newer to unpack it. Its install scripts never run.
+- VirusTotal takes files up to 650 MB. The contents of a bigger archive are sent in several parts.
+- The source isn't public, so `osv`, `cargo-audit` and `scorecard` have nothing to check.
 
 ## Registry builds
 

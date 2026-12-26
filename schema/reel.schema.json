@@ -43,6 +43,23 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "deb": {
+          "description": "For a recipe that downloads a .deb with format: raw. The reel helper (0.2.0 or newer) unpacks the package into deb/ and replaces the saved file with a link to the program, so the other paths here start with deb/.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "program"],
+          "properties": {
+            "file": {
+              "description": "The name mise saves the .deb under: files[].name in the recipe.",
+              "type": "string",
+              "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9._-]+$"
+            },
+            "program": {
+              "description": "Path in the package of the program, without the leading slash.",
+              "allOf": [{ "$ref": "#/$defs/install_path" }]
+            }
+          }
+        },
         "desktop": { "$ref": "#/$defs/desktop" },
         "icons": {
           "type": "array",
