@@ -511,6 +511,10 @@ def extract_deb(archive, deb, target):
     return target
 
 
+def command_of(package):
+    return ((read_sidecar(package) or {}).get("macos") or {}).get("command")
+
+
 def deb_of(package):
     return ((read_sidecar(package) or {}).get("linux") or {}).get("deb")
 
@@ -756,13 +760,14 @@ def version_args(sidecar):
 
 def check_files(check_id, plan, a, tree, folder):
     """The program, and every file reel.toml points at, are in the archive."""
-    for relative in a["files"]:
+    goos, goarch = a["platform"].split("/")
+    command = command_of(plan["package"]) if goos == "darwin" else None
+    for relative in [command["program"]] if command else a["files"]:
         inside(tree, relative)
     package_dir = ROOT / "pkgs" / plan["package"]
     sidecar = read_sidecar(plan["package"])
     if sidecar is None:
         return result(check_id, "pass", "the program is in the archive, and there is no reel.toml")
-    goos, goarch = a["platform"].split("/")
     values = {
         "version": plan["version"],
         "arch": {"amd64": "x86_64", "arm64": "aarch64"}[goarch],
@@ -775,7 +780,10 @@ def check_files(check_id, plan, a, tree, folder):
     if goos == "darwin":
         if "macos" not in sidecar:
             return result(check_id, "warn", "reel.toml has no [macos] section")
-        inside(tree, fill(sidecar["macos"]["app"]) + "/Contents/Info.plist")
+        app = fill(sidecar["macos"]["app"])
+        inside(tree, app + "/Contents/Info.plist")
+        if command and a["files"] != [app]:
+            raise ScanError("with [macos.command] in reel.toml, src in the recipe must be the .app")
         return result(check_id, "pass", "the program and the .app are in the archive")
 
     linux = sidecar.get("linux") or {}
@@ -1240,9 +1248,11 @@ def command_prepare(path, registry_dir):
     shutil.copyfile(ROOT / "registry.yaml", pathlib.Path(registry_dir) / "registry.yaml")
     args = " ".join(version_args(read_sidecar(plan["package"])))
     source = vendor.read_vendor(recipe.parent)
+    command = command_of(plan["package"]) or {}
     output(
         plan=plan, results=results, smoke=smoke_legs(plan), version_args=args, program=plan["archives"][0]["program"],
         deb_program=(deb_of(plan["package"]) or {}).get("program", ""),
+        command_file=command.get("file", ""), command_program=command.get("program", ""),
         apple_team=source.macos["team_id"] if source else "",
     )  # fmt: skip
 

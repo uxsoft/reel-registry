@@ -5,7 +5,8 @@
 #   smoke.sh install   needs REGISTRY_DIR, ALIAS, VERSION, PLATFORM, SHA256. Doesn't run the app.
 #   smoke.sh start     needs REGISTRY_DIR, ALIAS, PROGRAM. Runs the app if VERSION_ARGS is set
 #                      ([scan] version_args in reel.toml). DEB_PROGRAM is reel.toml's [linux.deb]
-#                      program, and APPLE_TEAM the team that must have signed the macOS app.
+#                      program, COMMAND_FILE and COMMAND_PROGRAM its [macos.command], and
+#                      APPLE_TEAM the team that must have signed the macOS app.
 set -euo pipefail
 
 MISE_VERSION=v2026.12.17
@@ -88,21 +89,16 @@ check_linux() {
   echo "$count program files fit this system"
 }
 
-# When a recipe renames the program, mise puts a link with the new name next to it or in a
-# folder there, inside the .app. The bundle's signature doesn't allow added files, so check a
-# copy without that link.
+# When a recipe renames the program, mise puts a link with the new name next to it, inside the
+# .app. The bundle's signature doesn't allow added files, so check a copy without that link.
 check_signature() {
-  local signed="$1" app
+  local signed="$1"
   local -a team=()
   if [[ "$1" == *.app/Contents/MacOS/* ]]; then
-    app="${1%%.app/*}.app"
     signed="$work/signed.app"
     rm -rf "$signed"
-    cp -R "$app" "$signed"
-    if [ -L "$1" ]; then
-      rm "$signed/${1#"$app"/}"
-      rmdir "$(dirname "$signed/${1#"$app"/}")" 2>/dev/null || true # if it was only for the link
-    fi
+    cp -R "${1%/Contents/MacOS/*}" "$signed"
+    if [ -L "$1" ]; then rm "$signed/Contents/MacOS/$(basename "$1")"; fi
   fi
   if [ -n "${APPLE_TEAM:-}" ]; then
     team=(--deep --strict "-R=anchor apple generic and certificate leaf[subject.OU] = \"$APPLE_TEAM\"")
@@ -123,19 +119,30 @@ unpack_deb() {
   ln -sfn "deb/$DEB_PROGRAM" "$1/$PROGRAM"
 }
 
+# mise's link leads to the app, and reel replaces it with a script. This does the same.
+write_command() {
+  [ -L "$1/$COMMAND_FILE" ] || fail "mise made no link $COMMAND_FILE"
+  rm "$1/$COMMAND_FILE"
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "$1/$COMMAND_PROGRAM" >"$1/$COMMAND_FILE"
+  chmod +x "$1/$COMMAND_FILE"
+}
+
 start() {
   cd "$work/project"
   export MISE_AQUA_REGISTRIES="file://$REGISTRY_DIR"
   local dir program
   dir=$(mise where "aqua:$ALIAS")
   if [ "$(uname -s)" = Linux ] && [ -n "${DEB_PROGRAM:-}" ]; then unpack_deb "$dir"; fi
+  if [ "$(uname -s)" = Darwin ] && [ -n "${COMMAND_FILE:-}" ]; then write_command "$dir"; fi
   program=$(mise which "$PROGRAM")
   echo "program: $program"
   if [ "$(uname -s)" = Linux ]; then
     check_linux "$dir"
   else
-    lipo -archs "$program" | grep -qw arm64 || fail "the program has no arm64 code"
-    check_signature "$program"
+    local binary="$program"
+    if [ -n "${COMMAND_FILE:-}" ]; then binary="$dir/$COMMAND_PROGRAM"; fi
+    lipo -archs "$binary" | grep -qw arm64 || fail "the program has no arm64 code"
+    check_signature "$binary"
   fi
   if [ -z "${VERSION_ARGS:-}" ]; then
     echo "reel.toml has no [scan] version_args, so the program isn't started"

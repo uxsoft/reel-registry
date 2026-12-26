@@ -367,6 +367,20 @@ class Scan(Case):
         with self.assertRaisesRegex(scan.ScanError, "dpkg-deb failed"):
             scan.unpack(plan, plan["archives"][0], FIXTURE / "Packages", self.dir / "tree2")
 
+    def test_the_command_of_a_macos_app(self):
+        plan, tree = self.plan(), self.dir / "tree"
+        mac = plan["archives"][1]
+        (tree / "App.app/Contents/MacOS").mkdir(parents=True)
+        (tree / "App.app/Contents/Info.plist").write_text("")
+
+        def check(a):
+            return scan.attempt("files:x", scan.check_files, plan, a, tree, self.dir)["status"]
+
+        self.assertEqual(check(mac), "fail")
+        (tree / "App.app/Contents/MacOS/App").write_text("")
+        self.assertEqual(check(mac), "pass")
+        self.assertEqual(check(mac | {"files": ["App.app/Contents/MacOS/App"]}), "fail")
+
     def test_big_archives_are_split_the_same_way_each_time(self):
         tree = self.dir / "tree"
         (tree / "sub").mkdir(parents=True)

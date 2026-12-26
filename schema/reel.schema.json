@@ -80,6 +80,22 @@
         "app": {
           "description": "Path in the install dir of the .app bundle.",
           "allOf": [{ "$ref": "#/$defs/install_path" }, { "pattern": "\\.app$" }]
+        },
+        "command": {
+          "description": "For an app that can't be started through a link. The recipe's src is the .app itself, and the reel helper (0.2.0 or newer) replaces mise's link with a script that starts the program.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "program"],
+          "properties": {
+            "file": {
+              "description": "Path in the install dir of mise's link: files[].link in the recipe. It must be outside the .app.",
+              "allOf": [{ "$ref": "#/$defs/install_path" }, { "not": { "pattern": "\\.app/" } }]
+            },
+            "program": {
+              "description": "Path in the install dir of the program in the .app.",
+              "allOf": [{ "$ref": "#/$defs/install_path" }, { "pattern": "\\.app/Contents/MacOS/" }]
+            }
+          }
         }
       }
     }

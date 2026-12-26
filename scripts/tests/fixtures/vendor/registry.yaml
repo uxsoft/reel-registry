@@ -26,7 +26,7 @@ packages:
         format: zip
         files:
           - name: app
-            src: App.app/Contents/MacOS/App
+            src: App.app
             link: bin/app
     version_constraint: Version in []
     version_overrides:

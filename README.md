@@ -258,6 +258,9 @@ From there on the version is proposed, scanned and approved like any other. The 
   `version_constraint` stays empty.
 - mise can't unpack a `.deb`. The recipe saves it as it is (`format: raw`), and `[linux.deb]` in `reel.toml` tells reel 0.2.0
   or newer to unpack it. Its install scripts never run.
+- On macOS, these apps can't be started through a link, and `Contents/MacOS` on `PATH` would make `claude` start the desktop
+  app. So the recipe links the whole `.app` (`src: Claude.app`, `link: bin/claude-desktop`), and `[macos.command]` in
+  `reel.toml` tells reel to replace that link with a script.
 - VirusTotal takes files up to 650 MB. The contents of a bigger archive are sent in several parts.
 - The source isn't public, so `osv`, `cargo-audit` and `scorecard` have nothing to check.
 
