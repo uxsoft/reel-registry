@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "package": "madonchik123/SteamInRust",
+  "alias": "steam-in-rust",
+  "old_version": "0.24.1",
+  "new_version": "0.28.0",
+  "tag": "v0.28.0",
+  "commit": "f05d585ea1bff7e0bd079f5c260b4c82f28f776d",
+  "prerelease": false,
+  "release_url": "https://github.com/madonchik123/SteamInRust/releases/tag/v0.28.0",
+  "published_at": "2026-12-27T11:50:50Z",
+  "gap_platforms": [
+    "linux/amd64"
+  ],
+  "skipped_versions": [
+    "v0.25.0",
+    "v0.26.0",
+    "v0.27.0"
+  ],
+  "assets": [
+    {
+      "name": "SHA256SUMS-macos.txt",
+      "size": 95,
+      "digest": "sha256:04ee4af2a752e2095263e390f490ff2cb8a5328ca4c7552155ac0e2a59abc6c5",
+      "url": "https://github.com/madonchik123/SteamInRust/releases/download/v0.28.0/SHA256SUMS-macos.txt"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 193,
+      "digest": "sha256:a1fb9c719c15e1e1943a06fdb16807f45c8ab6416ecfee17e75832709d06da77",
+      "url": "https://github.com/madonchik123/SteamInRust/releases/download/v0.28.0/SHA256SUMS.txt"
+    },
+    {
+      "name": "SteamInRust-0.28.0-macos.dmg",
+      "size": 54951977,
+      "digest": "sha256:593749cf85f8922ab730bb95871bf2fe7df4cb0dd1e4256a2c5a53383b1d6949",
+      "url": "https://github.com/madonchik123/SteamInRust/releases/download/v0.28.0/SteamInRust-0.28.0-macos.dmg"
+    },
+    {
+      "name": "SteamInRust-0.28.0-portable.zip",
+      "size": 30932344,
+      "digest": "sha256:d8684383c95a6bfd8db8dccacffa398360acb7a06f7f61b5a9c51294de30b0fa",
+      "url": "https://github.com/madonchik123/SteamInRust/releases/download/v0.28.0/SteamInRust-0.28.0-portable.zip"
+    },
+    {
+      "name": "SteamInRust-Setup-0.28.0.exe",
+      "size": 43869696,
+      "digest": "sha256:3b0a60e4e1d59d23682f0be01f383039e74770424ec4ddee3f5bd50dbec512e2",
+      "url": "https://github.com/madonchik123/SteamInRust/releases/download/v0.28.0/SteamInRust-Setup-0.28.0.exe"
+    }
+  ]
+}
