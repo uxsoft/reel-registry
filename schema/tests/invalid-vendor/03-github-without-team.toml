@@ -1,0 +1,6 @@
+[github]
+repo = "acme/app"
+
+[github.assets]
+"linux/amd64" = { pattern = 'App\.AppImage' }
+"darwin/arm64" = { pattern = 'App\.dmg' }

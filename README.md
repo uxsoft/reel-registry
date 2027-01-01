@@ -257,6 +257,9 @@ time. For those, `vendor.toml` has `[github]` instead: the repository, the Apple
 expression that must match exactly one file. The file's name becomes one of the recipe's `vars`, and the sha256 is the one that
 GitHub lists for it. A release that lacks a file is left for later. Pre-releases are ignored.
 
+The two can be mixed: `[github]` with only the Linux file, and `[macos]` with the vendor's feed. A version then counts once
+both have it. A file whose name the recipe can spell out needs no `var`.
+
 From there on the version is proposed, scanned and approved like any other. The differences:
 
 - The recipe has a `name` of its own, `<vendor's domain>/<app>`, and `repo_owner`/`repo_name` name this registry, because its releases are here.
@@ -273,6 +276,8 @@ From there on the version is proposed, scanned and approved like any other. The 
 
 A recipe can save an AppImage as it is (`format: raw`), and mise then runs it like any program. The scan unpacks it, without
 starting it, and checks its contents too. The smoke test fails if they need a library that the system doesn't have.
+Both file systems that AppImages use are supported, squashfs and DwarFS. An AppImage that brings its own glibc needs
+`[scan]` `version_args` in `reel.toml`, because only starting it shows whether it works.
 
 A Linux program that upstream publishes as it is, without an archive, works the same way: `format: raw`, and one file.
 Several `files` entries with the same `src` give one program several commands.

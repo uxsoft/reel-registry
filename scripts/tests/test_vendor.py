@@ -512,6 +512,76 @@ class GitHubReleases(unittest.TestCase):
         self.assertEqual(status(None), "fail")
 
 
+class LinuxFromGitHub(Publish):
+    """The Linux file is in a GitHub release, and the macOS one comes from the vendor's feed."""
+
+    def setUp(self):
+        super().setUp()
+        folder = self.root / "pkgs/acme.example/app"
+        shutil.copyfile(ROOT / "schema/tests/vendor-github-linux.toml", folder / "vendor.toml")
+        self.source = vendor.read_vendor(folder)
+        self.feed("1.2.0", "1.10.0", "2.0.0")
+        self.files["https://vendor.example/1.10.0/App.dmg"] = MAC_ZIP
+        self.upstream = [self.linux(v) for v in ("3.0.0", "1.10.0", "1.2.0")]
+        self.gh.pages = lambda path: self.upstream if "acme/app-linux" in path else []
+
+    def linux(self, version, **changes):
+        release = upstream(version, f"App-{version}-x86_64.AppImage", "App.zsync", **changes)
+        for a in release["assets"]:
+            a["browser_download_url"] = a["browser_download_url"].replace("acme/app/", "acme/app-linux/")
+        return release
+
+    def feed(self, *versions, host="vendor.example"):
+        ns = 'xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"'
+        items = "".join(
+            f"<item><sparkle:shortVersionString>{v}</sparkle:shortVersionString>"
+            f'<enclosure url="https://{host}/{v}/App.dmg" /></item>'
+            for v in versions
+        )
+        self.files["https://vendor.example/appcast.xml"] = f"<rss {ns}><channel>{items}</channel></rss>".encode()
+
+    def test_the_newest_version_on_both_platforms_is_released(self):
+        self.assertEqual(self.run_vendor(), (False, f"acme.example/app: released {TAG}"))
+        doc = json.loads(self.gh.uploads["vendor.json"])
+        self.assertEqual((doc["version"], doc["vars"]), ("1.10.0", {}))
+        self.assertEqual(
+            [(f["platform"], f["name"], f["sha256"]) for f in doc["files"]],
+            [("linux/amd64", "App-1.10.0-x86_64.AppImage", "e" * 64), ("darwin/arm64", "App.dmg", MAC_SHA)],
+        )
+
+    def test_nothing_to_do(self):
+        self.gh.releases[TAG] = {}
+        self.assertIn("already released", self.run_vendor()[1])
+        self.feed("2.0.0")  # Linux doesn't have it yet
+        self.assertIn("no new version", self.run_vendor()[1])
+        self.assertEqual(self.gh.writes, [])
+
+    def test_a_yanked_version_is_not_released_again(self):
+        path = self.root / "pkgs/acme.example/app/registry.yaml"
+        path.write_text(allowlist.yank(allowlist.add(RECIPE, TAG, {"macos_build": BUILD}), TAG))
+        self.assertIn("would release app-1.2.0", self.run_vendor(dry_run=True)[1])
+
+    def test_one_failure_is_reported(self):
+        self.feed("1.10.0", host="evil.example")
+        self.assertTrue(self.run_vendor()[0])
+
+    def test_the_team_and_provenance(self):
+        self.assertEqual(self.source.team_id, "ABCDE12345")
+        release = self.linux("1.10.0")
+        gh = mock.Mock(get=lambda path, ok_missing: None if "/attestations/" in path else release)
+        plan = {"package": "acme.example/app", "version": "1.10.0"}
+
+        def status(platform, url, digest):
+            a = {"platform": platform, "url": url}
+            with mock.patch.object(scan.vendor, "read_vendor", lambda folder: self.source):
+                return scan.attempt("provenance:x", scan.vendor_provenance, gh, a, plan, None, digest)
+
+        url = release["assets"][0]["browser_download_url"]
+        self.assertIn("matches GitHub's digest", status("linux/amd64", url, "e" * 64)["summary"])
+        self.assertEqual(status("linux/amd64", url, "d" * 64)["status"], "fail")
+        self.assertIn("Apple's signature", status("darwin/arm64", "https://vendor.example/1.10.0/App.dmg", MAC_SHA)["summary"])
+
+
 class RealRecipes(unittest.TestCase):
     def test_keys_have_the_pinned_fingerprint(self):
         for path in [*ROOT.glob("pkgs/*/*/vendor.toml"), FIXTURE / "vendor.toml"]:
