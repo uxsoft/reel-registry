@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "package": "anomalyco/blood",
+  "alias": "blood",
+  "version": "0.0.30",
+  "tag": "v0.0.30",
+  "verdict": "passed",
+  "commit": "c28f09053cb2fdabfd3bd6ee6aa8222ad3614309",
+  "scanned_at": "2027-01-01T23:20:20Z",
+  "run": {
+    "id": 53211136491,
+    "attempt": 2,
+    "url": "https://github.com/uxsoft/reel-registry/actions/runs/53211136491",
+    "head_sha": "095b1d5b706e67b48c8ca32766022b08f84fe9e9",
+    "candidate_sha256": "949bb2d485bc5cc6a1034bab452fd4949e82fe0c84231a3eb32bf9ff00f5bfcb"
+  },
+  "archives": [
+    {
+      "platform": "linux/amd64",
+      "name": "blood-0.0.30-linux-x86_64.tar.gz",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-linux-x86_64.tar.gz",
+      "sha256": "634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab",
+      "source": "upstream"
+    },
+    {
+      "platform": "darwin/arm64",
+      "name": "blood-0.0.30-macos-arm64.tar.gz",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-macos-arm64.tar.gz",
+      "sha256": "302e8fa1c7cdf15822870f8c4577eb7fd1f4796f06beedba6f545f2ac55007ed",
+      "source": "upstream"
+    }
+  ],
+  "checks": [
+    {
+      "id": "checksum:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab matches SHA256SUMS.txt and GitHub's digest",
+      "findings": []
+    },
+    {
+      "id": "provenance:linux/amd64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "GitHub's release attestation verifies, but upstream publishes no build provenance",
+      "findings": [],
+      "tool": "gh release verify-asset"
+    },
+    {
+      "id": "clamav:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28228/Fri Jan  1 06:25:12 2027"
+    },
+    {
+      "id": "yara:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program is in the archive, and there is no reel.toml",
+      "findings": []
+    },
+    {
+      "id": "virustotal:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 63+ engines, 3 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "checksum:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 302e8fa1c7cdf15822870f8c4577eb7fd1f4796f06beedba6f545f2ac55007ed matches SHA256SUMS.txt and GitHub's digest",
+      "findings": []
+    },
+    {
+      "id": "provenance:darwin/arm64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "GitHub's release attestation verifies, but upstream publishes no build provenance",
+      "findings": [],
+      "tool": "gh release verify-asset"
+    },
+    {
+      "id": "clamav:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28228/Fri Jan  1 06:25:12 2027"
+    },
+    {
+      "id": "yara:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program is in the archive, and there is no reel.toml",
+      "findings": []
+    },
+    {
+      "id": "virustotal:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 57+ engines, 3 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "smoke:linux/amd64:ubuntu:22.04",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/amd64:archlinux:latest",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:darwin/arm64:macos-15",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "osv",
+      "status": "warn",
+      "blocking": false,
+      "summary": "the source has no lockfile this scan knows",
+      "findings": []
+    },
+    {
+      "id": "cargo-audit",
+      "status": "warn",
+      "blocking": false,
+      "summary": "the source has no Cargo.lock",
+      "findings": []
+    },
+    {
+      "id": "scorecard",
+      "status": "warn",
+      "blocking": false,
+      "summary": "score 6.1 of 10",
+      "findings": [
+        {
+          "id": "Branch-Protection",
+          "message": "0/10: branch protection not enabled on development/release branches"
+        },
+        {
+          "id": "CI-Tests",
+          "message": "0/10: 0 out of 30 merged PRs checked by a CI test -- score normalized to 0"
+        },
+        {
+          "id": "CII-Best-Practices",
+          "message": "0/10: no effort to earn an OpenSSF best practices badge detected"
+        },
+        {
+          "id": "Code-Review",
+          "message": "1/10: Found 4/30 approved changesets -- score normalized to 1"
+        },
+        {
+          "id": "Dependency-Update-Tool",
+          "message": "0/10: no update tool detected"
+        },
+        {
+          "id": "Maintained",
+          "message": "0/10: project was created within the last 90 days. Please review its contents carefully"
+        },
+        {
+          "id": "SAST",
+          "message": "0/10: SAST tool is not run on all commits -- score normalized to 0"
+        }
+      ],
+      "tool": "OpenSSF Scorecard"
+    }
+  ]
+}
