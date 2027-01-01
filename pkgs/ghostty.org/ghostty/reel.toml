@@ -1,0 +1,40 @@
+#:schema ../../../schema/reel.schema.json
+# Desktop integration for Ghostty. The files inside the AppImage can't be read without running it,
+# so the registry supplies them (files/, see files/README.md). The app_id is the one of Ghostty's
+# windows, so that the desktop matches them with the launcher.
+app_id = "com.mitchellh.ghostty"
+
+[linux.desktop]
+registry_file = "files/com.mitchellh.ghostty.desktop"
+exec = "{install_dir}/ghostty"
+
+[[linux.icons]]
+registry_file = "files/ghostty_16.png"
+size = "16x16"
+name = "com.mitchellh.ghostty"
+
+[[linux.icons]]
+registry_file = "files/ghostty_32.png"
+size = "32x32"
+name = "com.mitchellh.ghostty"
+
+[[linux.icons]]
+registry_file = "files/ghostty_128.png"
+size = "128x128"
+name = "com.mitchellh.ghostty"
+
+[[linux.icons]]
+registry_file = "files/ghostty_256.png"
+size = "256x256"
+name = "com.mitchellh.ghostty"
+
+[[linux.icons]]
+registry_file = "files/ghostty_512.png"
+size = "512x512"
+name = "com.mitchellh.ghostty"
+
+[macos]
+app = "Ghostty.app"
+
+[scan]
+version_args = ["--version"]
