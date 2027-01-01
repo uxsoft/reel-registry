@@ -1,0 +1,13 @@
+#:schema ../../../schema/vendor.schema.json
+# Where OpenAI publishes the ChatGPT app, read by scripts/vendor.py.
+
+[apt]
+url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb"
+package = "chatgpt"
+key = "files/apt-key.asc" # from the package's own postinst script, which adds this repository
+fingerprint = "3BFA0E4AE8B8CC16A2D9BA684A3B4A566C4660E4"
+
+[macos]
+feed = "https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
+kind = "sparkle"
+team_id = "2DC432GLL2" # OpenAI OpCo, LLC
