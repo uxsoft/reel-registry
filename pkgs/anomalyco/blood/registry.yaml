@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/aquaproj/aqua/v2.66.7/json-schema/registry.json
+packages:
+  - type: github_release
+    repo_owner: anomalyco
+    repo_name: blood
+    aliases:
+      - name: blood # mise use -g aqua:blood
+    # A command-line program, not a desktop app, so there is no reel.toml.
+    description: Toolchain for the Blood programming language
+    supported_envs:
+      # No linux/arm64: reel only targets linux-x64 and macos-arm64.
+      - linux/amd64
+      - darwin/arm64
+    asset: blood-{{trimV .Version}}-{{.OS}}-{{.Arch}}.tar.gz
+    format: tar.gz
+    replacements:
+      amd64: x86_64
+      darwin: macos
+    files:
+      # The archive has no top folder. blood finds its standard library in std-store/ next to it.
+      - name: blood
+      - name: blood-dev
+    checksum:
+      type: github_release
+      asset: SHA256SUMS.txt
+      algorithm: sha256
+    # reel allow-list (DESIGN.md §5.1). Only the CI bot edits the constraints below.
+    version_constraint: Version in ["v0.0.24"]
+    version_overrides:
+      # No no_asset here: mise checks no_asset first and would print "no asset released"
+      # instead of this message. error_message alone makes the install fail.
+      - version_constraint: "true"
+        error_message: "This version has not been scanned by reel-registry yet. Pin the newest approved version or retry later."
