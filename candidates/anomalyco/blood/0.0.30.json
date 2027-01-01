@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "package": "anomalyco/blood",
+  "alias": "blood",
+  "old_version": "0.0.25",
+  "new_version": "0.0.30",
+  "tag": "v0.0.30",
+  "commit": "c28f09053cb2fdabfd3bd6ee6aa8222ad3614309",
+  "prerelease": false,
+  "release_url": "https://github.com/anomalyco/blood/releases/tag/v0.0.30",
+  "published_at": "2027-01-01T02:42:17Z",
+  "gap_platforms": [],
+  "skipped_versions": [
+    "v0.0.26",
+    "v0.0.27",
+    "v0.0.28",
+    "v0.0.29"
+  ],
+  "assets": [
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 631,
+      "digest": "sha256:7746e7df2d132303e6f170b25d3f9be24db274abfa9dc05f87a4b2a19cd5f71f",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.30/SHA256SUMS.txt"
+    },
+    {
+      "name": "UPGRADE.md",
+      "size": 3517,
+      "digest": "sha256:6856a35c6454c07ebebc0080cb8b4a4d9e1be6e2612dde4388dda893c6404ce6",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.30/UPGRADE.md"
+    },
+    {
+      "name": "api-diff.txt",
+      "size": 42,
+      "digest": "sha256:473cb3baf2f74785f944a80adedfd0ad52503e3d3a95dcf73db1f6bf545d41ae",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.30/api-diff.txt"
+    },
+    {
+      "name": "api-sigs.tar.gz",
+      "size": 433279,
+      "digest": "sha256:e72857afe0b6e6e87a836453528bdb83db4e0952a69839efc7a7d3db0930753a",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.30/api-sigs.tar.gz"
+    },
+    {
+      "name": "blood-0.0.30-linux-arm64.tar.gz",
+      "size": 132586960,
+      "digest": "sha256:db755c912a1de54152ba1cb7bebcc0cf7266356416df4f29e650df3bae96a387",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-linux-arm64.tar.gz"
+    },
+    {
+      "name": "blood-0.0.30-linux-x86_64.tar.gz",
+      "size": 136224757,
+      "digest": "sha256:634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-linux-x86_64.tar.gz"
+    },
+    {
+      "name": "blood-0.0.30-macos-arm64.tar.gz",
+      "size": 130740091,
+      "digest": "sha256:302e8fa1c7cdf15822870f8c4577eb7fd1f4796f06beedba6f545f2ac55007ed",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-macos-arm64.tar.gz"
+    },
+    {
+      "name": "blood-0.0.30-windows-x86_64.zip",
+      "size": 117221685,
+      "digest": "sha256:cd2afe5aeeb4a63d72cf7800b27bb349a99b069ddbae7592852778dbf9fddbec",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-windows-x86_64.zip"
+    }
+  ]
+}
