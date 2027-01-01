@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "package": "anomalyco/blood",
+  "alias": "blood",
+  "old_version": "0.0.24",
+  "new_version": "0.0.25",
+  "tag": "v0.0.25",
+  "commit": "427981f4d5a53da52eaa1f70b75170bd23c2de46",
+  "prerelease": false,
+  "release_url": "https://github.com/anomalyco/blood/releases/tag/v0.0.25",
+  "published_at": "2026-12-27T06:47:00Z",
+  "gap_platforms": [],
+  "skipped_versions": [],
+  "assets": [
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 631,
+      "digest": "sha256:d7dd09e1e62810dd0f5e1f4718a248fb5ba74f5f84a6119ba427ac52635c12f9",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/SHA256SUMS.txt"
+    },
+    {
+      "name": "UPGRADE.md",
+      "size": 2345,
+      "digest": "sha256:e27a21eb6a7d4a70166361d9e279723ab1d937bdebb50fae3d56ec487ebba78c",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/UPGRADE.md"
+    },
+    {
+      "name": "api-diff.txt",
+      "size": 42,
+      "digest": "sha256:473cb3baf2f74785f944a80adedfd0ad52503e3d3a95dcf73db1f6bf545d41ae",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/api-diff.txt"
+    },
+    {
+      "name": "api-sigs.tar.gz",
+      "size": 406740,
+      "digest": "sha256:883caa2f849d8f7f03694a097e93ef65e1ef83fe80e18307e02a44de76405721",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/api-sigs.tar.gz"
+    },
+    {
+      "name": "blood-0.0.25-linux-arm64.tar.gz",
+      "size": 138045866,
+      "digest": "sha256:68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-arm64.tar.gz"
+    },
+    {
+      "name": "blood-0.0.25-linux-x86_64.tar.gz",
+      "size": 140098080,
+      "digest": "sha256:0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz"
+    },
+    {
+      "name": "blood-0.0.25-macos-arm64.tar.gz",
+      "size": 136220119,
+      "digest": "sha256:d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-macos-arm64.tar.gz"
+    },
+    {
+      "name": "blood-0.0.25-windows-x86_64.zip",
+      "size": 123827721,
+      "digest": "sha256:5a1b0c39c73243f5371d05e60f9f9880255f1d8e3b5069a86c4c77f4bf81b914",
+      "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-windows-x86_64.zip"
+    }
+  ]
+}
