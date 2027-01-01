@@ -62,14 +62,18 @@ installs the app twice.
 | `ghostty` | [ghostty.org](https://ghostty.org) | [community build](https://github.com/pkgforge-dev/ghostty-appimage) | ✓ |
 | `steam-in-rust` | [madonchik123/SteamInRust](https://github.com/madonchik123/SteamInRust) | registry build | ✓ |
 
-Two command-line programs are listed here too, for the same two platforms. They get no launcher:
+Three command-line programs are listed here too, for the same two platforms. They get no launcher:
 
 | Name | Upstream | Command |
 |---|---|---|
+| `blood` | [anomalyco/blood](https://github.com/anomalyco/blood), the toolchain for the Blood programming language | `blood` |
 | `mc-rs` | [uxsoft/mc-rs](https://github.com/uxsoft/mc-rs), a terminal file manager | `mc` |
 | `reel` | [uxsoft/reel](https://github.com/uxsoft/reel), the helper | `reel` |
 
 If Midnight Commander is installed as well, `mc` starts mc-rs in shells where mise is active.
+
+Update Blood with `mise upgrade`. `blood update` installs a compiler in `~/.blood` instead, and so does Blood when a
+project pins another version and you agree to the download. This registry hasn't scanned those.
 
 "Community build" means that upstream ships nothing for that platform, and the file comes from another project. For Ghostty,
 that is an AppImage built from the source that Ghostty signs.
