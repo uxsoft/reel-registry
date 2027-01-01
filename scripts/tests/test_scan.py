@@ -287,6 +287,54 @@ class FakeGitHub:
         return {"workflow_runs": [value] if value else []} if source is self.runs else value
 
 
+class Provenance(unittest.TestCase):
+    """What GitHub attests about upstream's files. Immutable releases get an attestation by
+    themselves, which "gh attestation verify" doesn't accept."""
+
+    def setUp(self):
+        self.commands = []
+
+    def check(self, build=False, release=False, refused=False, signatures=()):
+        def get(path, ok_missing=False):
+            self.assertTrue(path.startswith(f"/repos/a/b/attestations/sha256:{'e' * 64}"))
+            found = build if path.endswith("?predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1") else build or release
+            return {"attestations": [{}]} if found else None
+
+        def run(*command, **_):
+            self.commands.append(command)
+            if refused:
+                raise scan.ScanError("gh failed (1)")
+
+        plan = {"package": "a/b", "tag": "v1.0.0", "signatures": {name: "https://github.com/x" for name in signatures}}
+        a = {"source": "upstream", "name": "b.tar.gz", "checksum_url": None}
+        with mock.patch.object(scan, "run", run):
+            return scan.attempt("provenance:x", scan.check_provenance, mock.Mock(get=get), a, plan, pathlib.Path("archive"), "e" * 64)
+
+    def test_build_provenance_passes(self):
+        self.assertEqual(self.check(build=True, release=True)["status"], "pass")
+        self.assertEqual(self.commands, [("gh", "attestation", "verify", pathlib.Path("archive"), "--repo", "a/b")])
+
+    def test_refused_build_provenance_blocks_whatever_the_release_says(self):
+        self.assertEqual(self.check(build=True, release=True, refused=True)["status"], "fail")
+        self.assertEqual([c[:3] for c in self.commands], [("gh", "attestation", "verify")])
+
+    def test_a_release_attestation_is_verified_but_only_warns(self):
+        found = self.check(release=True)
+        self.assertEqual((found["status"], found["summary"]), ("warn", scan.RELEASE_ONLY))
+        self.assertEqual(self.commands, [("gh", "release", "verify-asset", "v1.0.0", pathlib.Path("archive"), "--repo", "a/b")])
+
+    def test_a_refused_release_attestation_blocks(self):
+        self.assertEqual(self.check(release=True, refused=True)["status"], "fail")
+
+    def test_a_release_attestation_keeps_unknown_signatures_visible(self):
+        found = self.check(release=True, signatures=["b.tar.gz.asc"])
+        self.assertEqual((found["status"], [f["id"] for f in found["findings"]]), ("warn", ["b.tar.gz.asc"]))
+
+    def test_no_attestation_warns(self):
+        self.assertEqual(self.check()["summary"], "upstream publishes no attestation or signature")
+        self.assertEqual(self.commands, [])
+
+
 class GapBuild(unittest.TestCase):
     def wait(self, releases, runs=(), has_build=True):
         self.slept = 0

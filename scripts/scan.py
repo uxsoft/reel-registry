@@ -660,9 +660,30 @@ def check_checksum(check_id, a, digest):
     return result(check_id, "pass", f"sha256 {digest} matches {a['checksum_name']}" + (" and GitHub's digest" if a["sha256"] and a["source"] != "vendor" else ""))
 
 
-def has_attestation(gh, repo, digest):
-    reply = gh.get(f"/repos/{repo}/attestations/sha256:{digest}", ok_missing=True)
+SLSA_PROVENANCE = "https://slsa.dev/provenance/v1"
+
+
+def has_attestation(gh, repo, digest, predicate=None):
+    """Whether GitHub has an attestation for this file, of any kind or of one kind."""
+    query = f"?predicate_type={urllib.parse.quote(predicate, safe='')}" if predicate else ""
+    reply = gh.get(f"/repos/{repo}/attestations/sha256:{digest}{query}", ok_missing=True)
     return bool(reply and reply.get("attestations"))
+
+
+def verify_attestation(gh, repo, tag, path, digest):
+    """Verifies what GitHub attests about a file: "build" when it says which workflow built it,
+    "release" when it only says that the file belongs to the tag's immutable release, which
+    GitHub does by itself. None when there is no attestation. Any other kind fails."""
+    if has_attestation(gh, repo, digest, SLSA_PROVENANCE):
+        run("gh", "attestation", "verify", path, "--repo", repo)
+        return "build"
+    if has_attestation(gh, repo, digest):
+        run("gh", "release", "verify-asset", tag, path, "--repo", repo)
+        return "release"
+    return None
+
+
+RELEASE_ONLY = "GitHub's release attestation verifies, but upstream publishes no build provenance"
 
 
 def keyless(bundle):
@@ -677,13 +698,16 @@ def keyless(bundle):
 
 def github_provenance(check_id, gh, source, a, plan, path, digest):
     """Upstream's release must still hold the file that SHA256SUMS was made from."""
-    release = gh.get(f"/repos/{source['repo']}/releases/tags/{urllib.parse.quote('v' + plan['version'], safe='')}", ok_missing=True)
+    tag = "v" + plan["version"]
+    release = gh.get(f"/repos/{source['repo']}/releases/tags/{urllib.parse.quote(tag, safe='')}", ok_missing=True)
     file = release and vendor.github_file(source, a["platform"], release)
     if not file or (file["url"], file["sha256"]) != (a["url"], digest):
         raise ScanError(f"upstream's release now has {file['sha256'] + ' at ' + file['url'] if file else 'no such file'}")
-    if has_attestation(gh, source["repo"], digest):
-        run("gh", "attestation", "verify", path, "--repo", source["repo"])
+    attested = verify_attestation(gh, source["repo"], tag, path, digest)
+    if attested == "build":
         return result(check_id, "pass", "verified: GitHub attestation", tool="gh attestation verify")
+    if attested == "release":
+        return result(check_id, "warn", RELEASE_ONLY, tool="gh release verify-asset")
     return result(check_id, "warn", "matches GitHub's digest, but upstream publishes no attestation or signature")
 
 
@@ -714,8 +738,8 @@ def check_provenance(check_id, gh, a, plan, path, digest):
         return vendor_provenance(check_id, gh, a, plan, path, digest)
 
     package, verified, unknown = plan["package"], [], []
-    if has_attestation(gh, package, digest):
-        run("gh", "attestation", "verify", path, "--repo", package)
+    attested = verify_attestation(gh, package, plan["tag"], path, digest)
+    if attested == "build":
         verified.append("GitHub attestation")
 
     signed = [(a["name"], path)]
@@ -764,6 +788,8 @@ def check_provenance(check_id, gh, a, plan, path, digest):
         return result(check_id, "pass", "verified: " + ", ".join(verified), findings)
     if unknown:
         return result(check_id, "warn", "signed, but not in a way that can be verified here", findings)
+    if attested == "release":
+        return result(check_id, "warn", RELEASE_ONLY, tool="gh release verify-asset")
     return result(check_id, "warn", "upstream publishes no attestation or signature")
 
 

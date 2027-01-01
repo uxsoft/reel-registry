@@ -511,6 +511,24 @@ class GitHubReleases(unittest.TestCase):
         self.assertEqual(status(release, "d" * 64), "fail")
         self.assertEqual(status(None), "fail")
 
+    def test_provenance_of_an_immutable_release(self):
+        release = upstream("1.10.0", *both("1.10.0"))
+        a = {"platform": "linux/amd64", "url": release["assets"][0]["browser_download_url"]}
+
+        def check(**run):
+            def get(path, ok_missing):
+                if "/attestations/" not in path:
+                    return release
+                return None if "predicate_type=" in path else {"attestations": [{}]}
+
+            with mock.patch.object(scan, "run", **run) as ran:
+                found = scan.attempt("provenance:x", scan.github_provenance, mock.Mock(get=get), GITHUB, a, {"version": "1.10.0"}, "file", "e" * 64)
+            ran.assert_called_once_with("gh", "release", "verify-asset", "v1.10.0", "file", "--repo", GITHUB["repo"])
+            return found
+
+        self.assertEqual(check()["summary"], scan.RELEASE_ONLY)
+        self.assertEqual(check(side_effect=scan.ScanError("refused"))["status"], "fail")
+
 
 class LinuxFromGitHub(Publish):
     """The Linux file is in a GitHub release, and the macOS one comes from the vendor's feed."""
