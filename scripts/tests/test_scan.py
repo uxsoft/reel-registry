@@ -121,6 +121,30 @@ class DwarfsAppImage(AppImage):
                     scan.unpack({"package": "a/b"}, self.a, path, self.dir / limit)
 
 
+class DiskImage(unittest.TestCase):
+    def unpack(self, *folders):
+        """What extract() returns when 7-Zip unpacks these folders, relative to its target."""
+        with tempfile.TemporaryDirectory() as folder:
+            target = pathlib.Path(folder) / "tree"
+
+            def run(*command):
+                if command[1] == "x":
+                    for name in folders:
+                        (target / name).mkdir(parents=True)
+                return mock.Mock(stdout="Size = 1\n")
+
+            with mock.patch.object(scan, "run", run):
+                return scan.extract("image", "dmg", target).relative_to(target).as_posix()
+
+    def test_where_the_app_is(self):
+        self.assertEqual(self.unpack("My App/App.app", "My App/.background"), "My App")
+        self.assertEqual(self.unpack("App.app/Contents", ".background"), ".")  # APFS
+
+    def test_other_layouts_are_refused(self):
+        with self.assertRaisesRegex(scan.ScanError, "exactly one volume"):
+            self.unpack("one/App.app", "two")
+
+
 class BareProgram(unittest.TestCase):
     def test_it_is_scanned_under_its_name_in_the_recipe(self):
         with tempfile.TemporaryDirectory() as folder:
