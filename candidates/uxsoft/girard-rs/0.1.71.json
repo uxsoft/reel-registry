@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "package": "uxsoft/girard-rs",
+  "alias": "girard",
+  "old_version": "0.1.68",
+  "new_version": "0.1.71",
+  "tag": "v0.1.71",
+  "commit": "8c4f8a388c9dfa8a17202044bffeafef1d5aa83e",
+  "prerelease": false,
+  "release_url": "https://github.com/uxsoft/girard-rs/releases/tag/v0.1.71",
+  "published_at": "2027-01-01T21:13:36Z",
+  "gap_platforms": [],
+  "skipped_versions": [
+    "v0.1.70"
+  ],
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "size": 199,
+      "digest": "sha256:1fd4641c0c70b9f26f1cd8cec9f84d3f71ff01d34fcd77f604bb0b227030dff4",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.71/SHA256SUMS"
+    },
+    {
+      "name": "girard-0.1.71-linux-x86_64.tar.gz",
+      "size": 209121984,
+      "digest": "sha256:136b69501bf554658f1eed22ddbe97346d1195eab17bc668d3c4225fa6f522b2",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.71/girard-0.1.71-linux-x86_64.tar.gz"
+    },
+    {
+      "name": "girard-0.1.71-macos-arm64.tar.gz",
+      "size": 418207232,
+      "digest": "sha256:00f78de707502c1bb6c43b1902fe4c86eebcb986c012e6c2979c2adf9f867d4e",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.71/girard-0.1.71-macos-arm64.tar.gz"
+    }
+  ]
+}
