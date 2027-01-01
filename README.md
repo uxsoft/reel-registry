@@ -59,6 +59,7 @@ installs the app twice.
 |---|---|---|---|
 | `disktree` | [tobi/disktree](https://github.com/tobi/disktree) | ✓ | ✓ |
 | `girard` | [uxsoft/girard-rs](https://github.com/uxsoft/girard-rs) | ✓ | ✓ |
+| `ghostty` | [ghostty.org](https://ghostty.org) | [community build](https://github.com/pkgforge-dev/ghostty-appimage) | ✓ |
 | `steam-in-rust` | [madonchik123/SteamInRust](https://github.com/madonchik123/SteamInRust) | registry build | ✓ |
 
 Two command-line programs are listed here too, for the same two platforms. They get no launcher:
@@ -69,6 +70,9 @@ Two command-line programs are listed here too, for the same two platforms. They 
 | `reel` | [uxsoft/reel](https://github.com/uxsoft/reel), the helper | `reel` |
 
 If Midnight Commander is installed as well, `mc` starts mc-rs in shells where mise is active.
+
+"Community build" means that upstream ships nothing for that platform, and the file comes from another project. For Ghostty,
+that is an AppImage built from the source that Ghostty signs.
 
 "Registry build" means upstream doesn't ship that platform, so this registry builds it from upstream's source: see
 [Registry builds](#registry-builds). It isn't an official upstream build. linux-arm64 isn't supported.
