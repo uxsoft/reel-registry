@@ -1,0 +1,218 @@
+{
+  "schema": 1,
+  "package": "ghostty.org/ghostty",
+  "alias": "ghostty",
+  "version": "1.4.0",
+  "tag": "ghostty-1.4.0",
+  "verdict": "passed",
+  "commit": "e0aadbdb71588e3956ed1f4dbbcd67a3b80e8c8e",
+  "scanned_at": "2027-01-01T16:31:17Z",
+  "run": {
+    "id": 53160407197,
+    "attempt": 1,
+    "url": "https://github.com/uxsoft/reel-registry/actions/runs/53160407197",
+    "head_sha": "1dc1fb82d19a0cf55f3c61196764ee71c544b91f",
+    "candidate_sha256": "8194d5d1ba053779d22611791f0b216a1449816159de78bf1b64795364dbb198"
+  },
+  "archives": [
+    {
+      "platform": "linux/amd64",
+      "name": "Ghostty-1.4.0-x86_64.AppImage",
+      "url": "https://github.com/pkgforge-dev/ghostty-appimage/releases/download/v1.4.0/Ghostty-1.4.0-x86_64.AppImage",
+      "sha256": "50ad4f8b54a01e7d41426e7d12ffae9c88aa1c516ac140755e2bca596e1d2ae6",
+      "source": "vendor"
+    },
+    {
+      "platform": "darwin/arm64",
+      "name": "Ghostty.dmg",
+      "url": "https://release.files.ghostty.org/1.4.0/Ghostty.dmg",
+      "sha256": "3a02075dbd24318d778426af41dee5507d53ecc4578ede96912ec9ce6d18d3e8",
+      "source": "vendor"
+    }
+  ],
+  "checks": [
+    {
+      "id": "checksum:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 50ad4f8b54a01e7d41426e7d12ffae9c88aa1c516ac140755e2bca596e1d2ae6 matches SHA256SUMS",
+      "findings": []
+    },
+    {
+      "id": "provenance:linux/amd64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "matches GitHub's digest, but upstream publishes no attestation or signature",
+      "findings": []
+    },
+    {
+      "id": "clamav:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28228/Fri Jan  1 06:25:12 2027"
+    },
+    {
+      "id": "yara:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program, the .desktop file and the icons are valid",
+      "findings": [],
+      "tool": "desktop-file-validate"
+    },
+    {
+      "id": "virustotal:linux/amd64",
+      "status": "fail",
+      "blocking": true,
+      "summary": "1 engine(s) call it malicious",
+      "findings": [
+        {
+          "id": "Ghostty-1.4.0-x86_64.AppImage",
+          "message": "alibabacloud: Suspicious https://www.virustotal.com/gui/file/50ad4f8b54a01e7d41426e7d12ffae9c88aa1c516ac140755e2bca596e1d2ae6",
+          "engines": 1
+        }
+      ],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "checksum:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 3a02075dbd24318d778426af41dee5507d53ecc4578ede96912ec9ce6d18d3e8 matches SHA256SUMS",
+      "findings": []
+    },
+    {
+      "id": "provenance:darwin/arm64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "the vendor publishes no checksum. The smoke test checks Apple's signature.",
+      "findings": []
+    },
+    {
+      "id": "clamav:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28228/Fri Jan  1 06:25:12 2027"
+    },
+    {
+      "id": "yara:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program and the .app are in the archive",
+      "findings": []
+    },
+    {
+      "id": "virustotal:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 37+ engines, 2 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "smoke:linux/amd64:ubuntu:22.04",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/amd64:archlinux:latest",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:darwin/arm64:macos-15",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "osv",
+      "status": "warn",
+      "blocking": false,
+      "summary": "not checked for pkgforge-dev/ghostty-appimage",
+      "findings": []
+    },
+    {
+      "id": "cargo-audit",
+      "status": "warn",
+      "blocking": false,
+      "summary": "not checked for pkgforge-dev/ghostty-appimage",
+      "findings": []
+    },
+    {
+      "id": "scorecard",
+      "status": "warn",
+      "blocking": false,
+      "summary": "score 4.6 of 10",
+      "findings": [
+        {
+          "id": "Branch-Protection",
+          "message": "1/10: branch protection is not maximal on development and all release branches"
+        },
+        {
+          "id": "CII-Best-Practices",
+          "message": "0/10: no effort to earn an OpenSSF best practices badge detected"
+        },
+        {
+          "id": "Code-Review",
+          "message": "1/10: Found 3/16 approved changesets -- score normalized to 1"
+        },
+        {
+          "id": "Dependency-Update-Tool",
+          "message": "0/10: no update tool detected"
+        },
+        {
+          "id": "Fuzzing",
+          "message": "0/10: project is not fuzzed"
+        },
+        {
+          "id": "Pinned-Dependencies",
+          "message": "1/10: dependency not pinned by hash detected -- score normalized to 1"
+        },
+        {
+          "id": "SAST",
+          "message": "0/10: SAST tool is not run on all commits -- score normalized to 0"
+        },
+        {
+          "id": "Security-Policy",
+          "message": "0/10: security policy file not detected"
+        },
+        {
+          "id": "Signed-Releases",
+          "message": "0/10: Project has not signed or included provenance with any releases."
+        }
+      ],
+      "tool": "OpenSSF Scorecard"
+    }
+  ],
+  "accepted": {
+    "check": "virustotal",
+    "reason": "False positive: only alibabacloud calls the AppImage as a whole Suspicious. No engine flags any program or library inside it, and ClamAV and YARA find nothing.",
+    "by": "uxsoft",
+    "at": "2027-01-01T16:57:47Z"
+  }
+}
