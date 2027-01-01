@@ -494,8 +494,10 @@ def extract(archive, kind, target):
     if len(sizes) > MAX_FILES or sum(sizes) > MAX_TREE:
         raise ScanError("the archive is over the size limit when unpacked")
     run("7zz", "x", "-y", f"-o{target}", "--", archive)
-    # 7-Zip puts everything in a folder named after the volume.
+    # 7-Zip puts everything in a folder named after the volume, but not for APFS (Ghostty).
     inside = [p for p in target.iterdir() if p.is_dir() and not p.is_symlink()]
+    if any(p.suffix == ".app" for p in inside):
+        return target
     if len(inside) != 1:
         raise ScanError("the disk image doesn't hold exactly one volume")
     return inside[0]
