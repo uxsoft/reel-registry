@@ -196,7 +196,7 @@ The watcher starts `scan.yml` on each version-bump PR. It downloads every platfo
 | Check | Blocks the version when |
 |---|---|
 | `checksum` | upstream's checksum file is missing or doesn't match |
-| `provenance` | a published attestation, cosign signature or SLSA provenance doesn't verify. Publishing none is only a warning. For a vendor's `.deb`: the vendor's signed apt index gives another sha256. |
+| `provenance` | a published attestation, cosign signature or SLSA provenance doesn't verify. Publishing none is only a warning, and so is having only the attestation that GitHub adds to every immutable release: it doesn't say how the file was built. For a vendor's `.deb`: the vendor's signed apt index gives another sha256. |
 | `gap-build` | our own build is missing, or was made from another commit than the candidate's |
 | `virustotal` | any engine calls an archive or program malicious |
 | `clamav`, `yara` | anything matches |
