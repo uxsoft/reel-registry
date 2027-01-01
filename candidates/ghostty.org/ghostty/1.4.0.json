@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "package": "ghostty.org/ghostty",
+  "alias": "ghostty",
+  "old_version": "1.3.1",
+  "new_version": "1.4.0",
+  "tag": "ghostty-1.4.0",
+  "commit": "e0aadbdb71588e3956ed1f4dbbcd67a3b80e8c8e",
+  "prerelease": false,
+  "release_url": "https://github.com/uxsoft/reel-registry/releases/tag/ghostty-1.4.0",
+  "published_at": "2027-01-01T14:49:29Z",
+  "gap_platforms": [],
+  "skipped_versions": [],
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "size": 174,
+      "digest": "sha256:521167ff9bdbeabdcb7fd825e9bd93556c2d2dcb8662ebc2fce92d68f42b30f7",
+      "url": "https://github.com/uxsoft/reel-registry/releases/download/ghostty-1.4.0/SHA256SUMS"
+    },
+    {
+      "name": "vendor.json",
+      "size": 678,
+      "digest": "sha256:20467c5625d137cb5dd9867283decd4b48c285e83c227154961617b89d1494b4",
+      "url": "https://github.com/uxsoft/reel-registry/releases/download/ghostty-1.4.0/vendor.json"
+    }
+  ],
+  "vendor": {
+    "vars": {},
+    "files": [
+      {
+        "platform": "linux/amd64",
+        "name": "Ghostty-1.4.0-x86_64.AppImage",
+        "url": "https://github.com/pkgforge-dev/ghostty-appimage/releases/download/v1.4.0/Ghostty-1.4.0-x86_64.AppImage",
+        "sha256": "50ad4f8b54a01e7d41426e7d12ffae9c88aa1c516ac140755e2bca596e1d2ae6",
+        "size": 49217678
+      },
+      {
+        "platform": "darwin/arm64",
+        "name": "Ghostty.dmg",
+        "url": "https://release.files.ghostty.org/1.4.0/Ghostty.dmg",
+        "sha256": "3a02075dbd24318d778426af41dee5507d53ecc4578ede96912ec9ce6d18d3e8",
+        "size": 34084491
+      }
+    ]
+  }
+}
