@@ -77,6 +77,7 @@ install() {
 elf_machine() { od -An -tx1 -j18 -N2 "$1" | tr -d ' \n'; }
 is_elf() { [ "$(head -c4 "$1" | od -An -tx1 | tr -d ' \n')" = 7f454c46 ]; }
 
+# With ARCH_ONLY it doesn't look for libraries.
 check_linux() {
   local want=3e00 count=0 file out
   if [ "$(uname -m)" = aarch64 ]; then want=b700; fi
@@ -84,6 +85,7 @@ check_linux() {
     is_elf "$file" || continue
     count=$((count + 1))
     [ "$(elf_machine "$file")" = "$want" ] || fail "$file is for another architecture"
+    if [ -n "${ARCH_ONLY:-}" ]; then continue; fi
     out=$(ldd "$file" 2>&1 || true)
     if grep -E "version \`.*' not found" <<<"$out"; then fail "$file needs a newer system library"; fi
     if grep "not found" <<<"$out"; then
@@ -100,15 +102,22 @@ is_appimage() { [ "$(od -An -tx1 -j8 -N3 "$1" | tr -d ' \n')" = 414902 ]; }
 # An AppImage's own program is static, so ldd says nothing about it. This checks its contents.
 # What it needs from the system besides install_libraries is in reel's README.
 check_appimage() {
+  rm -rf "$work/appimage"
+  mkdir "$work/appimage"
+  (cd "$work/appimage" && "$1" --appimage-extract >/dev/null)
+  # One with its own glibc uses none of the system's libraries, and ldd would mix the two up. So
+  # only starting it shows that it works.
+  if [ -n "$(find "$work/appimage" -name 'ld-linux-*.so.*' -print -quit)" ]; then
+    [ -n "${VERSION_ARGS:-}" ] || fail "an AppImage with its own glibc needs [scan] version_args in reel.toml"
+    ARCH_ONLY=1 check_linux "$work/appimage"
+    return
+  fi
   if command -v apt-get >/dev/null; then
     DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends libwebkit2gtk-4.1-0 \
       libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 >/dev/null
   else
     pacman -S --noconfirm --needed webkit2gtk-4.1 gstreamer gst-plugins-base-libs >/dev/null
   fi
-  rm -rf "$work/appimage"
-  mkdir "$work/appimage"
-  (cd "$work/appimage" && "$1" --appimage-extract >/dev/null)
   local libraries
   libraries=$(find "$work/appimage" -name '*.so*' -printf '%h\n' | sort -u | paste -sd:)
   LD_LIBRARY_PATH="$libraries" MISSING_IS_FATAL=1 check_linux "$work/appimage"
@@ -163,6 +172,7 @@ start() {
   echo "program: $program"
   if [ "$(uname -s)" = Linux ] && is_appimage "$program"; then
     check_appimage "$program"
+    export APPIMAGE_EXTRACT_AND_RUN=1 # the containers have no FUSE
   elif [ "$(uname -s)" = Linux ]; then
     check_linux "$dir"
   else

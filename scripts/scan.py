@@ -517,8 +517,8 @@ def extract_deb(archive, deb, target):
 
 
 def appimage_offset(path):
-    """Where the file system in an AppImage starts: right after its ELF program. None when the
-    file isn't an AppImage."""
+    """Where the file system in an AppImage starts, and which one it is: right after its ELF
+    program. None when the file isn't an AppImage."""
     with open(path, "rb") as f:
         header = f.read(64)
         if len(header) < 64 or header[:6] != b"\x7fELF\x02\x01" or header[8:11] != b"AI\x02":
@@ -526,14 +526,25 @@ def appimage_offset(path):
         sections, size, count = *struct.unpack_from("<Q", header, 0x28), *struct.unpack_from("<HH", header, 0x3A)
         offset = sections + size * count
         f.seek(offset)
-        if f.read(4) != b"hsqs":
-            raise ScanError("the AppImage has no squashfs file system after its program")
-    return offset
+        magic = f.read(6)
+    if magic[:4] == b"hsqs":
+        return offset, "squashfs"
+    if magic == b"DWARFS":
+        return offset, "dwarfs"
+    raise ScanError("the AppImage has no squashfs or DwarFS file system after its program")
 
 
-def extract_appimage(archive, offset, name, target):
+def extract_appimage(archive, offset, system, name, target):
     """The AppImage as mise saves it, and its contents in appimage/, for the malware scanners.
     The AppImage doesn't run."""
+    unpack_files = extract_squashfs if system == "squashfs" else extract_dwarfs
+    count = unpack_files(archive, offset, target)
+    shutil.copyfile(archive, target / name)
+    print(f"  unpacked {count} files from the AppImage", flush=True)
+    return target
+
+
+def extract_squashfs(archive, offset, target):
     listing = run("unsquashfs", "-lln", "-o", offset, archive).stdout
     entries = re.findall(r"^([a-z-])[rwxsStT-]{9} +\d+/\d+ +(\d+(?:, *\d+)?) ", listing, re.M)
     if not entries or {kind for kind, _ in entries} - set("-dl"):
@@ -542,9 +553,23 @@ def extract_appimage(archive, offset, name, target):
         raise ScanError("the archive is over the size limit when unpacked")
     target.mkdir()
     run("unsquashfs", "-no-progress", "-no-xattrs", "-o", offset, "-d", target / APPIMAGE, archive)
-    shutil.copyfile(archive, target / name)
-    print(f"  unpacked {len(entries)} files from the AppImage", flush=True)
-    return target
+    return len(entries)
+
+
+def extract_dwarfs(archive, offset, target):
+    info = json.loads(run("dwarfsck", "--json", "-d", "metadata_summary", "-i", archive, "-O", offset).stdout)
+    if info["inode_count"] > MAX_FILES or info["original_filesystem_size"] > MAX_TREE:
+        raise ScanError("the archive is over the size limit when unpacked")
+    target.mkdir()
+    (target / APPIMAGE).mkdir()
+    run("dwarfsextract", "-i", archive, "-O", offset, "-o", target / APPIMAGE)
+    # Hard links and the image's own numbers can hide some, so count again.
+    modes = [p.lstat() for p in (target / APPIMAGE).rglob("*")]
+    if not modes or not all(stat.S_ISREG(s.st_mode) or stat.S_ISDIR(s.st_mode) or stat.S_ISLNK(s.st_mode) for s in modes):
+        raise ScanError("the AppImage holds something else than files, folders and links")
+    if len(modes) > MAX_FILES or sum(s.st_size for s in modes) > MAX_TREE:
+        raise ScanError("the archive is over the size limit when unpacked")
+    return len(modes)
 
 
 def copy_program(archive, name, target):
@@ -590,8 +615,8 @@ def unpack(plan, a, path, target):
             raise ScanError("the recipe must save the .deb as it is, under the name in reel.toml's [linux.deb]")
         return extract_deb(path, deb, target)
     if a["format"] == "raw" and len(a["files"]) == 1:
-        if offset := appimage_offset(path):
-            return extract_appimage(path, offset, a["files"][0], target)
+        if found := appimage_offset(path):
+            return extract_appimage(path, *found, a["files"][0], target)
         return copy_program(path, a["files"][0], target)
     return extract(path, a["format"], target)
 
@@ -664,7 +689,7 @@ def vendor_provenance(check_id, gh, a, plan, path, digest):
     """The vendor's signed apt index must still give this sha256. It may list only the newest
     version, so a missing one is no failure: vendor.py checked it when it came out."""
     source = vendor.read_vendor(ROOT / "pkgs" / plan["package"])
-    if source.github:
+    if source.github and a["platform"] in source.github["assets"]:
         return github_provenance(check_id, gh, source.github, a, plan, path, digest)
     if a["platform"] != vendor.LINUX:
         return result(check_id, "warn", "the vendor publishes no checksum. The smoke test checks Apple's signature.")

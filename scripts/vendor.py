@@ -10,7 +10,8 @@ registry when the vendor has a new version. The release holds none of the vendor
   vendor.json   where the files are, and values for the recipe's template variables
 
 A version counts once the vendor's signed apt index and its macOS feed both have it, or its
-GitHub release has the files for every platform. Run by
+GitHub release has the files for every platform. The Linux file can also come from GitHub and
+the macOS one from the feed. Run by
 .github/workflows/watch.yml before watch.py, which then proposes the release like any other.
 A release approves nothing: that is still up to the scan.
 
@@ -49,12 +50,12 @@ VALUE = re.compile(r"^[A-Za-z0-9._-]{1,100}\Z", re.ASCII)
 class Vendor:
     apt: dict | None
     macos: dict | None
-    github: dict | None  # instead of the other two
+    github: dict | None  # instead of apt, or of both
     folder: pathlib.Path
 
     @property
     def team_id(self):
-        return (self.github or self.macos)["team_id"]
+        return (self.macos or self.github)["team_id"]
 
 
 def read_vendor(folder):
@@ -222,19 +223,21 @@ def github_file(source, platform, release):
     return {"platform": platform, "name": name, "url": url, "sha256": sha256, "size": asset["size"]}
 
 
-def github_release(gh, recipe, source):
+def github_release(gh, recipe, source, versions=None):
     """The newest version that has every file, as (version, files, values for the recipe's
-    variables). None when there is no new one."""
+    variables). None when there is no new one. Only looks at the given versions, if any."""
     releases = {
         r["tag_name"].removeprefix("v"): r
         for r in gh.pages(f"/repos/{source['repo']}/releases?")
         if r["tag_name"].startswith("v") and not r["draft"] and not r["prerelease"]
+        and (versions is None or r["tag_name"].removeprefix("v") in versions)
     }
+    assets = source["assets"]
     while version := newest(recipe, releases):
         release = releases.pop(version.text)
-        files = [github_file(source, platform, release) for platform in (LINUX, MACOS)]
+        files = [github_file(source, platform, release) for platform in (LINUX, MACOS) if platform in assets]
         if all(files):
-            return version, files, {source["assets"][f["platform"]]["var"]: f["name"] for f in files}
+            return version, files, {assets[f["platform"]]["var"]: f["name"] for f in files if "var" in assets[f["platform"]]}
     return None
 
 
@@ -300,11 +303,12 @@ def publish(gh, repo, recipe, version, files, values):
 
 def check(gh, repo, recipe, vendor, dry_run=False):
     """Handles one app and returns a line for the log."""
+    macos = macos_urls(vendor) if vendor.macos else None
     if vendor.github:
-        found = github_release(gh, recipe, vendor.github)
+        found = github_release(gh, recipe, vendor.github, macos)
         version = found and found[0]
     else:
-        linux, macos = apt_files(vendor), macos_urls(vendor)
+        linux = apt_files(vendor)
         version = newest(recipe, linux.keys() & macos.keys())
     if version is None:
         return "no new version on both platforms"
@@ -316,8 +320,10 @@ def check(gh, repo, recipe, vendor, dry_run=False):
     if vendor.github:
         _, files, values = found
     else:
-        values = template_vars(vendor, macos[version.text])
-        files = [linux[version.text], macos_file(macos[version.text])]
+        files, values = [linux[version.text]], {}
+    if macos:
+        files = [*files, macos_file(macos[version.text])]
+        values = values | template_vars(vendor, macos[version.text])
     publish(gh, repo, recipe, version.text, files, values)
     return f"released {tag}"
 

@@ -2,17 +2,28 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/uxsoft/reel-registry/main/schema/vendor.schema.json",
   "title": "vendor.toml",
-  "description": "Where the vendor of an app publishes new versions, if mise can't use its GitHub releases directly (pkgs/<owner>/<repo>/vendor.toml). scripts/vendor.py reads it. Either apt and macos, and a version counts once both have it, or github.",
+  "description": "Where the vendor of an app publishes new versions, if mise can't use its GitHub releases directly (pkgs/<owner>/<repo>/vendor.toml). scripts/vendor.py reads it. Either apt and macos, github for both platforms, or github for Linux and macos. A version counts once both platforms have it.",
   "type": "object",
   "additionalProperties": false,
-  "oneOf": [{ "required": ["apt", "macos"] }, { "required": ["github"] }],
-  "dependentSchemas": { "github": { "not": { "anyOf": [{ "required": ["apt"] }, { "required": ["macos"] }] } } },
+  "oneOf": [
+    { "required": ["apt", "macos"], "not": { "required": ["github"] } },
+    {
+      "required": ["github"],
+      "not": { "anyOf": [{ "required": ["apt"] }, { "required": ["macos"] }] },
+      "properties": { "github": { "required": ["team_id"], "properties": { "assets": { "required": ["darwin/arm64"] } } } }
+    },
+    {
+      "required": ["github", "macos"],
+      "not": { "required": ["apt"] },
+      "properties": { "github": { "properties": { "team_id": false, "assets": { "properties": { "darwin/arm64": false } } } } }
+    }
+  ],
   "properties": {
     "github": {
       "description": "GitHub releases tagged v<version> without a checksum file, or with file names that a recipe can't spell out. Pre-releases are ignored.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["repo", "team_id", "assets"],
+      "required": ["repo", "assets"],
       "properties": {
         "repo": { "type": "string", "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$" },
         "team_id": { "$ref": "#/$defs/team_id" },
@@ -20,7 +31,7 @@
           "description": "The file for each platform.",
           "type": "object",
           "additionalProperties": false,
-          "required": ["linux/amd64", "darwin/arm64"],
+          "required": ["linux/amd64"],
           "properties": { "linux/amd64": { "$ref": "#/$defs/asset" }, "darwin/arm64": { "$ref": "#/$defs/asset" } }
         }
       }
@@ -65,9 +76,9 @@
     "asset": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["var", "pattern"],
+      "required": ["pattern"],
       "properties": {
-        "var": { "description": "The recipe's variable that gets the file's name.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "var": { "description": "The recipe's variable that gets the file's name. Not needed if the recipe can spell it out.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
         "pattern": { "description": "A regular expression for the whole name. Exactly one file of a release must match.", "type": "string", "minLength": 1 }
       }
     },

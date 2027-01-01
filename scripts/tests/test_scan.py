@@ -47,6 +47,9 @@ def passing(plan):
 
 
 class AppImage(unittest.TestCase):
+    def make_image(self, source, image):
+        subprocess.run(["mksquashfs", source, image, "-quiet", "-no-progress", "-comp", "zstd"], check=True, capture_output=True)
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -61,7 +64,7 @@ class AppImage(unittest.TestCase):
         (source / "bin/copy").write_bytes(b"\x7fELF program")
         (source / "AppRun").write_text("#!/bin/sh")
         (source / "link").symlink_to("/etc/passwd")
-        subprocess.run(["mksquashfs", source, image, "-quiet", "-no-progress", "-comp", "zstd"], check=True, capture_output=True)
+        self.make_image(source, image)
         header = bytearray(64 + 128)
         header[:11] = b"\x7fELF\x02\x01\x01\x00AI\x02"
         struct.pack_into("<Q", header, 0x28, 64)
@@ -97,6 +100,25 @@ class AppImage(unittest.TestCase):
         broken.write_bytes(broken.read_bytes()[:192] + b"nope")
         with self.assertRaisesRegex(scan.ScanError, "no squashfs"):
             scan.unpack({"package": "a/b"}, self.a, broken, self.dir / "tree")
+
+
+class DwarfsAppImage(AppImage):
+    """The same with the other file system that AppImages use."""
+
+    def make_image(self, source, image):
+        subprocess.run(["mkdwarfs", "-i", source, "-o", image, "-l", "1"], check=True, capture_output=True)
+
+    def test_the_real_contents_are_counted(self):
+        path, info = self.appimage(), '{"inode_count": 1, "original_filesystem_size": 1}'
+        run = scan.run
+
+        def lying(*command, **kwargs):
+            return mock.Mock(stdout=info) if command[0] == "dwarfsck" else run(*command, **kwargs)
+
+        for limit in ("MAX_FILES", "MAX_TREE"):
+            with mock.patch.object(scan, limit, 3), mock.patch.object(scan, "run", lying):
+                with self.assertRaisesRegex(scan.ScanError, "size limit"):
+                    scan.unpack({"package": "a/b"}, self.a, path, self.dir / limit)
 
 
 class BareProgram(unittest.TestCase):
