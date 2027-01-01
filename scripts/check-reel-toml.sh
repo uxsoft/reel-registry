@@ -18,13 +18,19 @@ fi
 check() { ${CHECK_JSONSCHEMA:-check-jsonschema} --schemafile schema/reel.schema.json "$@"; }
 
 mapfile -t vendors < <(find pkgs -name vendor.toml -type f | sort)
-${CHECK_JSONSCHEMA:-check-jsonschema} --schemafile schema/vendor.schema.json schema/tests/vendor.toml ${vendors[@]+"${vendors[@]}"}
+${CHECK_JSONSCHEMA:-check-jsonschema} --schemafile schema/vendor.schema.json schema/tests/vendor*.toml ${vendors[@]+"${vendors[@]}"}
 
 check "${sidecars[@]}" schema/tests/valid/*.toml
 
 # The schema must keep rejecting each known-bad sidecar.
 for bad in schema/tests/invalid/*.toml; do
   if check "$bad" >/dev/null 2>&1; then
+    echo "schema accepted $bad, which must be rejected" >&2
+    exit 1
+  fi
+done
+for bad in schema/tests/invalid-vendor/*.toml; do
+  if ${CHECK_JSONSCHEMA:-check-jsonschema} --schemafile schema/vendor.schema.json "$bad" >/dev/null 2>&1; then
     echo "schema accepted $bad, which must be rejected" >&2
     exit 1
   fi

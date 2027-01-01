@@ -1,0 +1,15 @@
+#:schema ../../../schema/vendor.schema.json
+# Where Ghostty's files are published, read by scripts/vendor.py.
+
+# The community AppImage, which Ghostty's own project doesn't make. It is built from the source
+# that Ghostty signs.
+[github]
+repo = "pkgforge-dev/ghostty-appimage"
+
+[github.assets]
+"linux/amd64" = { pattern = 'Ghostty-[0-9]+\.[0-9]+\.[0-9]+-x86_64\.AppImage' }
+
+[macos]
+feed = "https://release.files.ghostty.org/appcast.xml"
+kind = "sparkle"
+team_id = "24VZTF6M5V" # Mitchell Hashimoto, Ghostty's author

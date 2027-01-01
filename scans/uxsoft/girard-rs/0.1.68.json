@@ -1,0 +1,302 @@
+{
+  "schema": 1,
+  "package": "uxsoft/girard-rs",
+  "alias": "girard",
+  "version": "0.1.68",
+  "tag": "v0.1.68",
+  "verdict": "passed",
+  "commit": "4326f379800163221672e482c4e8ab32e669b07f",
+  "scanned_at": "2026-12-27T14:46:47Z",
+  "run": {
+    "id": 52123133284,
+    "attempt": 1,
+    "url": "https://github.com/uxsoft/reel-registry/actions/runs/52123133284",
+    "head_sha": "7491a59ce9d8f666464f44bc7c08f75165a63c21",
+    "candidate_sha256": "3451d9b2ed287b4af965651bef393e0f2d0a1a8cc2c8888b89023f74ae8ab1d7"
+  },
+  "archives": [
+    {
+      "platform": "linux/amd64",
+      "name": "girard-0.1.68-linux-x86_64.tar.gz",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.68/girard-0.1.68-linux-x86_64.tar.gz",
+      "sha256": "845b33bc587bbe0c73dff162ef774fe9ab3e06e8361e7d1bf91451d36c8c459c",
+      "source": "upstream"
+    },
+    {
+      "platform": "darwin/arm64",
+      "name": "girard-0.1.68-macos-arm64.tar.gz",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.68/girard-0.1.68-macos-arm64.tar.gz",
+      "sha256": "125f1629a7ae0011cae06fcfe306493941473e301cddf7811318aeed3c076786",
+      "source": "upstream"
+    }
+  ],
+  "checks": [
+    {
+      "id": "checksum:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 845b33bc587bbe0c73dff162ef774fe9ab3e06e8361e7d1bf91451d36c8c459c matches SHA256SUMS and GitHub's digest",
+      "findings": []
+    },
+    {
+      "id": "provenance:linux/amd64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "upstream publishes no attestation or signature",
+      "findings": []
+    },
+    {
+      "id": "clamav:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28223/Sun Dec 27 06:25:28 2026"
+    },
+    {
+      "id": "yara:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program, the .desktop file and the icons are valid",
+      "findings": [],
+      "tool": "desktop-file-validate"
+    },
+    {
+      "id": "virustotal:linux/amd64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 62+ engines, 2 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "checksum:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "sha256 125f1629a7ae0011cae06fcfe306493941473e301cddf7811318aeed3c076786 matches SHA256SUMS and GitHub's digest",
+      "findings": []
+    },
+    {
+      "id": "provenance:darwin/arm64",
+      "status": "warn",
+      "blocking": true,
+      "summary": "upstream publishes no attestation or signature",
+      "findings": []
+    },
+    {
+      "id": "clamav:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "nothing found",
+      "findings": [],
+      "tool": "ClamAV 1.5.5/28223/Sun Dec 27 06:25:28 2026"
+    },
+    {
+      "id": "yara:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no rule matches",
+      "findings": [],
+      "tool": "YARA Forge core 20261220"
+    },
+    {
+      "id": "files:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "the program and the .app are in the archive",
+      "findings": []
+    },
+    {
+      "id": "virustotal:darwin/arm64",
+      "status": "pass",
+      "blocking": true,
+      "summary": "no detections by 54+ engines, 2 file(s)",
+      "findings": [],
+      "tool": "VirusTotal"
+    },
+    {
+      "id": "smoke:linux/amd64:ubuntu:22.04",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:linux/amd64:archlinux:latest",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "smoke:darwin/arm64:macos-15",
+      "status": "pass",
+      "blocking": true,
+      "summary": "installs with mise, and the start check passed",
+      "findings": []
+    },
+    {
+      "id": "osv",
+      "status": "warn",
+      "blocking": false,
+      "summary": "8 advisories in Cargo.lock: 0 critical or high, 6 without a severity",
+      "findings": [
+        {
+          "id": "RUSTSEC-2026-0724",
+          "message": "zbus 5.19.0, a fix exists: https://osv.dev/RUSTSEC-2026-0724",
+          "severity": "medium"
+        },
+        {
+          "id": "RUSTSEC-2026-0724",
+          "message": "zbus 6.7.0, a fix exists: https://osv.dev/RUSTSEC-2026-0724",
+          "severity": "medium"
+        },
+        {
+          "id": "RUSTSEC-2024-0436",
+          "message": "paste 1.0.15, no fix: https://osv.dev/RUSTSEC-2024-0436",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0192",
+          "message": "ttf-parser 0.25.1, no fix: https://osv.dev/RUSTSEC-2026-0192",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0370",
+          "message": "zvariant 5.15.1, no fix: https://osv.dev/RUSTSEC-2026-0370",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0371",
+          "message": "zbus_names 4.3.5, no fix: https://osv.dev/RUSTSEC-2026-0371",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0372",
+          "message": "zvariant_derive 5.15.1, no fix: https://osv.dev/RUSTSEC-2026-0372",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0543",
+          "message": "chrono 0.4.46, no fix: https://osv.dev/RUSTSEC-2026-0543",
+          "severity": "unknown"
+        }
+      ],
+      "tool": "osv-scanner"
+    },
+    {
+      "id": "cargo-audit",
+      "status": "warn",
+      "blocking": false,
+      "summary": "8 advisories in Cargo.lock: 0 critical or high, 8 without a severity",
+      "findings": [
+        {
+          "id": "RUSTSEC-2024-0436",
+          "message": "paste 1.0.15 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0192",
+          "message": "ttf-parser 0.25.1 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0370",
+          "message": "zvariant 5.15.1 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0371",
+          "message": "zbus_names 4.3.5 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0372",
+          "message": "zvariant_derive 5.15.1 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0543",
+          "message": "chrono 0.4.46 is unmaintained",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0724",
+          "message": "zbus 5.19.0, fixed in >=6.9.0: A message with an unknown header field can cut a program off from D-Bus",
+          "severity": "unknown"
+        },
+        {
+          "id": "RUSTSEC-2026-0724",
+          "message": "zbus 6.7.0, fixed in >=6.9.0: A message with an unknown header field can cut a program off from D-Bus",
+          "severity": "unknown"
+        }
+      ],
+      "tool": "cargo-audit"
+    },
+    {
+      "id": "scorecard",
+      "status": "warn",
+      "blocking": false,
+      "summary": "score 2.8 of 10",
+      "findings": [
+        {
+          "id": "Branch-Protection",
+          "message": "0/10: branch protection not enabled on development/release branches"
+        },
+        {
+          "id": "CII-Best-Practices",
+          "message": "0/10: no effort to earn an OpenSSF best practices badge detected"
+        },
+        {
+          "id": "Code-Review",
+          "message": "0/10: Found 0/30 approved changesets -- score normalized to 0"
+        },
+        {
+          "id": "Dependency-Update-Tool",
+          "message": "0/10: no update tool detected"
+        },
+        {
+          "id": "Fuzzing",
+          "message": "0/10: project is not fuzzed"
+        },
+        {
+          "id": "Maintained",
+          "message": "0/10: project was created within the last 90 days. Please review its contents carefully"
+        },
+        {
+          "id": "Pinned-Dependencies",
+          "message": "0/10: dependency not pinned by hash detected -- score normalized to 0"
+        },
+        {
+          "id": "SAST",
+          "message": "0/10: no SAST tool detected"
+        },
+        {
+          "id": "Security-Policy",
+          "message": "0/10: security policy file not detected"
+        },
+        {
+          "id": "Signed-Releases",
+          "message": "0/10: Project has not signed or included provenance with any releases."
+        },
+        {
+          "id": "Token-Permissions",
+          "message": "0/10: detected GitHub workflow tokens with excessive permissions"
+        },
+        {
+          "id": "Vulnerabilities",
+          "message": "3/10: 7 existing vulnerabilities detected"
+        }
+      ],
+      "tool": "OpenSSF Scorecard"
+    }
+  ]
+}

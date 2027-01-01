@@ -1,0 +1,10 @@
+[github]
+repo = "acme/app-linux"
+
+[github.assets]
+"linux/amd64" = { pattern = 'App-[0-9.]+-x86_64\.AppImage' }
+
+[macos]
+feed = "https://vendor.example/appcast.xml"
+kind = "sparkle"
+team_id = "ABCDE12345"

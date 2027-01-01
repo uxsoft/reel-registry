@@ -31,6 +31,10 @@
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
+        "ubuntu": {
+          "description": "The Ubuntu version of the smoke test, for an app that doesn't run on 22.04.",
+          "enum": ["22.04", "24.04"]
+        },
         "version_args": {
           "description": "Arguments that make the program print something and exit with 0 without opening a window, such as --version. The smoke test runs the program with them. Without this key it only checks that the program fits the platform.",
           "type": "array",

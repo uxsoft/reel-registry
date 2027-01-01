@@ -453,10 +453,159 @@ class Approve(unittest.TestCase):
         self.assertEqual(problem(), [f"the tag {TAG} was moved since the scan"])
 
 
+GITHUB = {
+    "repo": "acme/app",
+    "team_id": "ABCDE12345",
+    "assets": {
+        "linux/amd64": {"var": "linux_file", "pattern": r"App_ubu(ntu)?24-v[0-9.]+-[0-9]+\.AppImage"},
+        "darwin/arm64": {"var": "macos_file", "pattern": r"App_mac-v[0-9.]+-[0-9]+\.dmg"},
+    },
+}
+
+
+def upstream(version, *names, **changes):
+    base = f"https://github.com/acme/app/releases/download/v{version}/"
+    assets = [{"name": n, "size": 1, "digest": f"sha256:{'e' * 64}", "browser_download_url": base + n} for n in names]
+    return {"tag_name": f"v{version}", "draft": False, "prerelease": False, "assets": assets} | changes
+
+
+def both(version):
+    return f"App_ubu24-v{version}-1.AppImage", f"App_mac-v{version}-2.dmg"
+
+
+class GitHubReleases(unittest.TestCase):
+    def find(self, *releases):
+        return vendor.github_release(mock.Mock(pages=lambda path: releases), recipe(), GITHUB)
+
+    def test_the_newest_complete_release(self):
+        old, new = "02.09.02.62", "02.09.02.65"
+        version, files, values = self.find(
+            upstream("02.10.00.01", *both("02.10.00.01"), prerelease=True),
+            upstream("02.09.03.01", both("02.09.03.01")[0]),  # the macOS file is still missing
+            upstream(new, "App_ubuntu24-v02.09.02.65-9.AppImage", "App_ubu22-v1-1.AppImage", both(new)[1]),
+            upstream(old, *both(old)),
+        )
+        self.assertEqual(version.text, new)
+        self.assertEqual(values, {"linux_file": "App_ubuntu24-v02.09.02.65-9.AppImage", "macos_file": both(new)[1]})
+        self.assertEqual([(f["platform"], f["sha256"]) for f in files], [("linux/amd64", "e" * 64), ("darwin/arm64", "e" * 64)])
+        self.assertIsNone(self.find(upstream("0.9.0", *both("0.9.0"))))  # 1.0.0 is approved
+
+    def test_what_is_refused(self):
+        twice = upstream("2.0.0", *both("2.0.0"), "App_mac-v2.0.0-3.dmg")
+        no_digest, elsewhere = upstream("2.0.0", *both("2.0.0")), upstream("2.0.0", *both("2.0.0"))
+        no_digest["assets"][0]["digest"] = None
+        elsewhere["assets"][1]["browser_download_url"] = "https://github.com/evil/app/releases/download/v2.0.0/x.dmg"
+        for release, text in ((twice, "several files"), (no_digest, "no sha256"), (elsewhere, "unexpected file")):
+            with self.assertRaisesRegex(watch.WatchError, text):
+                self.find(release)
+
+    def test_provenance(self):
+        release = upstream("1.10.0", *both("1.10.0"))
+        a = {"platform": "linux/amd64", "url": release["assets"][0]["browser_download_url"]}
+
+        def status(release, digest="e" * 64):
+            gh = mock.Mock(get=lambda path, ok_missing: None if "/attestations/" in path else release)
+            return scan.attempt("provenance:x", scan.github_provenance, gh, GITHUB, a, {"version": "1.10.0"}, None, digest)["status"]
+
+        self.assertEqual(status(release), "warn")
+        self.assertEqual(status(release, "d" * 64), "fail")
+        self.assertEqual(status(None), "fail")
+
+    def test_provenance_of_an_immutable_release(self):
+        release = upstream("1.10.0", *both("1.10.0"))
+        a = {"platform": "linux/amd64", "url": release["assets"][0]["browser_download_url"]}
+
+        def check(**run):
+            def get(path, ok_missing):
+                if "/attestations/" not in path:
+                    return release
+                return None if "predicate_type=" in path else {"attestations": [{}]}
+
+            with mock.patch.object(scan, "run", **run) as ran:
+                found = scan.attempt("provenance:x", scan.github_provenance, mock.Mock(get=get), GITHUB, a, {"version": "1.10.0"}, "file", "e" * 64)
+            ran.assert_called_once_with("gh", "release", "verify-asset", "v1.10.0", "file", "--repo", GITHUB["repo"])
+            return found
+
+        self.assertEqual(check()["summary"], scan.RELEASE_ONLY)
+        self.assertEqual(check(side_effect=scan.ScanError("refused"))["status"], "fail")
+
+
+class LinuxFromGitHub(Publish):
+    """The Linux file is in a GitHub release, and the macOS one comes from the vendor's feed."""
+
+    def setUp(self):
+        super().setUp()
+        folder = self.root / "pkgs/acme.example/app"
+        shutil.copyfile(ROOT / "schema/tests/vendor-github-linux.toml", folder / "vendor.toml")
+        self.source = vendor.read_vendor(folder)
+        self.feed("1.2.0", "1.10.0", "2.0.0")
+        self.files["https://vendor.example/1.10.0/App.dmg"] = MAC_ZIP
+        self.upstream = [self.linux(v) for v in ("3.0.0", "1.10.0", "1.2.0")]
+        self.gh.pages = lambda path: self.upstream if "acme/app-linux" in path else []
+
+    def linux(self, version, **changes):
+        release = upstream(version, f"App-{version}-x86_64.AppImage", "App.zsync", **changes)
+        for a in release["assets"]:
+            a["browser_download_url"] = a["browser_download_url"].replace("acme/app/", "acme/app-linux/")
+        return release
+
+    def feed(self, *versions, host="vendor.example"):
+        ns = 'xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"'
+        items = "".join(
+            f"<item><sparkle:shortVersionString>{v}</sparkle:shortVersionString>"
+            f'<enclosure url="https://{host}/{v}/App.dmg" /></item>'
+            for v in versions
+        )
+        self.files["https://vendor.example/appcast.xml"] = f"<rss {ns}><channel>{items}</channel></rss>".encode()
+
+    def test_the_newest_version_on_both_platforms_is_released(self):
+        self.assertEqual(self.run_vendor(), (False, f"acme.example/app: released {TAG}"))
+        doc = json.loads(self.gh.uploads["vendor.json"])
+        self.assertEqual((doc["version"], doc["vars"]), ("1.10.0", {}))
+        self.assertEqual(
+            [(f["platform"], f["name"], f["sha256"]) for f in doc["files"]],
+            [("linux/amd64", "App-1.10.0-x86_64.AppImage", "e" * 64), ("darwin/arm64", "App.dmg", MAC_SHA)],
+        )
+
+    def test_nothing_to_do(self):
+        self.gh.releases[TAG] = {}
+        self.assertIn("already released", self.run_vendor()[1])
+        self.feed("2.0.0")  # Linux doesn't have it yet
+        self.assertIn("no new version", self.run_vendor()[1])
+        self.assertEqual(self.gh.writes, [])
+
+    def test_a_yanked_version_is_not_released_again(self):
+        path = self.root / "pkgs/acme.example/app/registry.yaml"
+        path.write_text(allowlist.yank(allowlist.add(RECIPE, TAG, {"macos_build": BUILD}), TAG))
+        self.assertIn("would release app-1.2.0", self.run_vendor(dry_run=True)[1])
+
+    def test_one_failure_is_reported(self):
+        self.feed("1.10.0", host="evil.example")
+        self.assertTrue(self.run_vendor()[0])
+
+    def test_the_team_and_provenance(self):
+        self.assertEqual(self.source.team_id, "ABCDE12345")
+        release = self.linux("1.10.0")
+        gh = mock.Mock(get=lambda path, ok_missing: None if "/attestations/" in path else release)
+        plan = {"package": "acme.example/app", "version": "1.10.0"}
+
+        def status(platform, url, digest):
+            a = {"platform": platform, "url": url}
+            with mock.patch.object(scan.vendor, "read_vendor", lambda folder: self.source):
+                return scan.attempt("provenance:x", scan.vendor_provenance, gh, a, plan, None, digest)
+
+        url = release["assets"][0]["browser_download_url"]
+        self.assertIn("matches GitHub's digest", status("linux/amd64", url, "e" * 64)["summary"])
+        self.assertEqual(status("linux/amd64", url, "d" * 64)["status"], "fail")
+        self.assertIn("Apple's signature", status("darwin/arm64", "https://vendor.example/1.10.0/App.dmg", MAC_SHA)["summary"])
+
+
 class RealRecipes(unittest.TestCase):
     def test_keys_have_the_pinned_fingerprint(self):
         for path in [*ROOT.glob("pkgs/*/*/vendor.toml"), FIXTURE / "vendor.toml"]:
             source = vendor.read_vendor(path.parent)
+            if source.apt is None:
+                continue
             with tempfile.TemporaryDirectory() as home:
                 out = subprocess.run(
                     ["gpg", "--homedir", home, "--batch", "--no-autostart", "--with-colons", "--show-keys", str(path.parent / source.apt["key"])],

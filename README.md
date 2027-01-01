@@ -59,6 +59,7 @@ installs the app twice.
 |---|---|---|---|
 | `disktree` | [tobi/disktree](https://github.com/tobi/disktree) | ✓ | ✓ |
 | `girard` | [uxsoft/girard-rs](https://github.com/uxsoft/girard-rs) | ✓ | ✓ |
+| `ghostty` | [ghostty.org](https://ghostty.org) | [community build](https://github.com/pkgforge-dev/ghostty-appimage) | ✓ |
 | `steam-in-rust` | [madonchik123/SteamInRust](https://github.com/madonchik123/SteamInRust) | registry build | ✓ |
 
 Two command-line programs are listed here too, for the same two platforms. They get no launcher:
@@ -69,6 +70,9 @@ Two command-line programs are listed here too, for the same two platforms. They 
 | `reel` | [uxsoft/reel](https://github.com/uxsoft/reel), the helper | `reel` |
 
 If Midnight Commander is installed as well, `mc` starts mc-rs in shells where mise is active.
+
+"Community build" means that upstream ships nothing for that platform, and the file comes from another project. For Ghostty,
+that is an AppImage built from the source that Ghostty signs.
 
 "Registry build" means upstream doesn't ship that platform, so this registry builds it from upstream's source: see
 [Registry builds](#registry-builds). It isn't an official upstream build. linux-arm64 isn't supported.
@@ -95,7 +99,7 @@ registry.yaml                          # generated from pkgs/**/registry.yaml: d
 pkgs/<owner>/<repo>/registry.yaml      # aqua package definition, including the alias and the allow-list
 pkgs/<owner>/<repo>/pkg.yaml           # versions to test-install
 pkgs/<owner>/<repo>/reel.toml          # desktop integration for the reel helper (schema/reel.schema.json)
-pkgs/<owner>/<repo>/vendor.toml        # only for an app that isn't on GitHub: where its vendor publishes it (schema/vendor.schema.json)
+pkgs/<owner>/<repo>/vendor.toml        # only for an app whose GitHub releases mise can't use directly: where its vendor publishes it (schema/vendor.schema.json)
 pkgs/<owner>/<repo>/files/             # desktop files the registry supplies when upstream has none
 candidates/<owner>/<repo>/<version>.json  # a version being checked, written by the watcher (schema/candidate.schema.json)
 scans/<owner>/<repo>/<version>.json    # scan record of an approved version (schema/scan.schema.json)
@@ -122,7 +126,8 @@ Open a PR that adds `pkgs/<owner>/<repo>/` with these files:
 3. `reel.toml`, which tells reel where the `.desktop` file, the icons and the `.app` are. If the program has an argument
    that prints something and exits without opening a window, name it, so that the scan can start the program:
    `[scan]` with `version_args = ["--version"]`. Only command-line programs such as `reel` and `mc-rs` have no `reel.toml`. The scan
-   starts them with `--version`.
+   starts them with `--version`. If the app doesn't run on Ubuntu 22.04, add `ubuntu = "24.04"` to `[scan]`: the scan then
+   tests it there.
 4. If upstream ships no Linux desktop files, `files/<app>.desktop` and an icon, with their sources noted.
 5. A regenerated root registry: run `aqua i -l` (installs the tools pinned in `aqua.yaml`), then `argd gr`.
 
@@ -195,7 +200,7 @@ The watcher starts `scan.yml` on each version-bump PR. It downloads every platfo
 | Check | Blocks the version when |
 |---|---|
 | `checksum` | upstream's checksum file is missing or doesn't match |
-| `provenance` | a published attestation, cosign signature or SLSA provenance doesn't verify. Publishing none is only a warning. For a vendor's `.deb`: the vendor's signed apt index gives another sha256. |
+| `provenance` | a published attestation, cosign signature or SLSA provenance doesn't verify. Publishing none is only a warning, and so is having only the attestation that GitHub adds to every immutable release: it doesn't say how the file was built. For a vendor's `.deb`: the vendor's signed apt index gives another sha256. |
 | `gap-build` | our own build is missing, or was made from another commit than the candidate's |
 | `virustotal` | any engine calls an archive or program malicious |
 | `clamav`, `yara` | anything matches |
@@ -251,6 +256,14 @@ publishes one for each new version, named `<alias>-<version>`. It holds none of 
 - **macOS:** the feed that the app updates itself from. It has no sha256, so the file is downloaded once to work it out. The
   scan then checks that Apple's signature is from the team in `vendor.toml`.
 
+Some apps are on GitHub, but without a checksum file, or with names that a recipe can't spell out because they hold the build
+time. For those, `vendor.toml` has `[github]` instead: the repository, the Apple team, and for each platform a regular
+expression that must match exactly one file. The file's name becomes one of the recipe's `vars`, and the sha256 is the one that
+GitHub lists for it. A release that lacks a file is left for later. Pre-releases are ignored.
+
+The two can be mixed: `[github]` with only the Linux file, and `[macos]` with the vendor's feed. A version then counts once
+both have it. A file whose name the recipe can spell out needs no `var`.
+
 From there on the version is proposed, scanned and approved like any other. The differences:
 
 - The recipe has a `name` of its own, `<vendor's domain>/<app>`, and `repo_owner`/`repo_name` name this registry, because its releases are here.
@@ -262,7 +275,16 @@ From there on the version is proposed, scanned and approved like any other. The 
   app. So the recipe links the whole `.app` (`src: Claude.app`, `link: bin/claude-desktop`), and `[macos.command]` in
   `reel.toml` tells reel to replace that link with a script.
 - VirusTotal takes files up to 650 MB. The contents of a bigger archive are sent in several parts.
-- The source isn't public, so `osv`, `cargo-audit` and `scorecard` have nothing to check.
+- The source of vendor apps isn't public, so `osv`, `cargo-audit` and `scorecard` have nothing to check. For an app with
+  `[github]`, only `scorecard` runs.
+
+A recipe can save an AppImage as it is (`format: raw`), and mise then runs it like any program. The scan unpacks it, without
+starting it, and checks its contents too. The smoke test fails if they need a library that the system doesn't have.
+Both file systems that AppImages use are supported, squashfs and DwarFS. An AppImage that brings its own glibc needs
+`[scan]` `version_args` in `reel.toml`, because only starting it shows whether it works.
+
+A Linux program that upstream publishes as it is, without an archive, works the same way: `format: raw`, and one file.
+Several `files` entries with the same `src` give one program several commands.
 
 ## Registry builds
 

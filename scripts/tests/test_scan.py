@@ -4,6 +4,8 @@ import hashlib
 import io
 import json
 import pathlib
+import struct
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -42,6 +44,124 @@ def plan():
 
 def passing(plan):
     return [scan.result(i, "pass", "ok") for i in scan.expected_checks(plan)]
+
+
+class AppImage(unittest.TestCase):
+    def make_image(self, source, image):
+        subprocess.run(["mksquashfs", source, image, "-quiet", "-no-progress", "-comp", "zstd"], check=True, capture_output=True)
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = pathlib.Path(folder.name)
+        self.a = {"platform": "linux/amd64", "format": "raw", "files": ["app"]}
+
+    def appimage(self):
+        """A program of 64 + 2 * 64 bytes, and then the file system."""
+        source, image = self.dir / "source", self.dir / "image"
+        (source / "bin").mkdir(parents=True)
+        (source / "bin/app").write_bytes(b"\x7fELF program")
+        (source / "bin/copy").write_bytes(b"\x7fELF program")
+        (source / "AppRun").write_text("#!/bin/sh")
+        (source / "link").symlink_to("/etc/passwd")
+        self.make_image(source, image)
+        header = bytearray(64 + 128)
+        header[:11] = b"\x7fELF\x02\x01\x01\x00AI\x02"
+        struct.pack_into("<Q", header, 0x28, 64)
+        struct.pack_into("<HH", header, 0x3A, 64, 2)
+        path = self.dir / "archive"
+        path.write_bytes(header + image.read_bytes())
+        return path
+
+    def test_its_contents_are_unpacked(self):
+        path = self.appimage()
+        tree = scan.unpack({"package": "a/b"}, self.a, path, self.dir / "tree")
+        self.assertEqual((tree / "app").read_bytes(), path.read_bytes())
+        self.assertEqual((tree / "appimage/AppRun").read_text(), "#!/bin/sh")
+        self.assertEqual(scan.appimage_programs(tree), ["appimage/bin/app"])
+        with self.assertRaisesRegex(scan.ScanError, "is missing"):
+            scan.inside(tree, "appimage/link")
+
+    def test_limits(self):
+        path = self.appimage()
+        for limit in ("MAX_FILES", "MAX_TREE"):
+            with mock.patch.object(scan, limit, 3), self.assertRaisesRegex(scan.ScanError, "size limit"):
+                scan.unpack({"package": "a/b"}, self.a, path, self.dir / limit)
+
+    def test_other_files_are_refused(self):
+        path = self.dir / "archive"
+        path.write_bytes(b"#!/bin/sh\n" + b"x" * 100)
+        with self.assertRaisesRegex(scan.ScanError, "must be a Linux program"):
+            scan.unpack({"package": "a/b"}, self.a, path, self.dir / "tree")
+        path.write_bytes(b"\x7fELF" + b"x" * 100)
+        with self.assertRaisesRegex(scan.ScanError, "not supported"):
+            scan.unpack({"package": "a/b"}, self.a | {"files": ["app", "other"]}, path, self.dir / "tree")
+        broken = self.appimage()
+        broken.write_bytes(broken.read_bytes()[:192] + b"nope")
+        with self.assertRaisesRegex(scan.ScanError, "no squashfs"):
+            scan.unpack({"package": "a/b"}, self.a, broken, self.dir / "tree")
+
+
+class DwarfsAppImage(AppImage):
+    """The same with the other file system that AppImages use."""
+
+    def make_image(self, source, image):
+        subprocess.run(["mkdwarfs", "-i", source, "-o", image, "-l", "1"], check=True, capture_output=True)
+
+    def test_the_real_contents_are_counted(self):
+        path, info = self.appimage(), '{"inode_count": 1, "original_filesystem_size": 1}'
+        run = scan.run
+
+        def lying(*command, **kwargs):
+            return mock.Mock(stdout=info) if command[0] == "dwarfsck" else run(*command, **kwargs)
+
+        for limit in ("MAX_FILES", "MAX_TREE"):
+            with mock.patch.object(scan, limit, 3), mock.patch.object(scan, "run", lying):
+                with self.assertRaisesRegex(scan.ScanError, "size limit"):
+                    scan.unpack({"package": "a/b"}, self.a, path, self.dir / limit)
+
+
+class DiskImage(unittest.TestCase):
+    def unpack(self, *folders):
+        """What extract() returns when 7-Zip unpacks these folders, relative to its target."""
+        with tempfile.TemporaryDirectory() as folder:
+            target = pathlib.Path(folder) / "tree"
+
+            def run(*command):
+                if command[1] == "x":
+                    for name in folders:
+                        (target / name).mkdir(parents=True)
+                return mock.Mock(stdout="Size = 1\n")
+
+            with mock.patch.object(scan, "run", run):
+                return scan.extract("image", "dmg", target).relative_to(target).as_posix()
+
+    def test_where_the_app_is(self):
+        self.assertEqual(self.unpack("My App/App.app", "My App/.background"), "My App")
+        self.assertEqual(self.unpack("App.app/Contents", ".background"), ".")  # APFS
+
+    def test_other_layouts_are_refused(self):
+        with self.assertRaisesRegex(scan.ScanError, "exactly one volume"):
+            self.unpack("one/App.app", "two")
+
+
+class BareProgram(unittest.TestCase):
+    def test_it_is_scanned_under_its_name_in_the_recipe(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "archive"
+            path.write_bytes(b"\x7fELF" + b"x" * 100)
+            a = {"platform": "linux/amd64", "format": "raw", "files": ["app"]}
+            tree = scan.unpack({"package": "a/b"}, a, path, pathlib.Path(folder) / "tree")
+            self.assertEqual([p.name for p in tree.rglob("*")], ["app"])
+            self.assertEqual((tree / "app").read_bytes(), path.read_bytes())
+
+    def test_several_commands_for_one_file(self):
+        pkg = {
+            "type": "github_release", "repo_owner": "a", "repo_name": "b", "asset": "app-linux", "format": "raw",
+            "files": [{"name": "app"}, {"name": "one", "src": "app"}, {"name": "two", "src": "app"}],
+        }  # fmt: skip
+        a = scan.resolve_archive(pkg, "v1.0.0", "linux/amd64")
+        self.assertEqual((a["program"], a["files"]), ("app", ["app"]))
 
 
 class Verdict(unittest.TestCase):
@@ -165,6 +285,54 @@ class FakeGitHub:
         source = self.runs if "/actions/" in path else self.releases
         value = source.pop(0) if len(source) > 1 else (source[0] if source else None)
         return {"workflow_runs": [value] if value else []} if source is self.runs else value
+
+
+class Provenance(unittest.TestCase):
+    """What GitHub attests about upstream's files. Immutable releases get an attestation by
+    themselves, which "gh attestation verify" doesn't accept."""
+
+    def setUp(self):
+        self.commands = []
+
+    def check(self, build=False, release=False, refused=False, signatures=()):
+        def get(path, ok_missing=False):
+            self.assertTrue(path.startswith(f"/repos/a/b/attestations/sha256:{'e' * 64}"))
+            found = build if path.endswith("?predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1") else build or release
+            return {"attestations": [{}]} if found else None
+
+        def run(*command, **_):
+            self.commands.append(command)
+            if refused:
+                raise scan.ScanError("gh failed (1)")
+
+        plan = {"package": "a/b", "tag": "v1.0.0", "signatures": {name: "https://github.com/x" for name in signatures}}
+        a = {"source": "upstream", "name": "b.tar.gz", "checksum_url": None}
+        with mock.patch.object(scan, "run", run):
+            return scan.attempt("provenance:x", scan.check_provenance, mock.Mock(get=get), a, plan, pathlib.Path("archive"), "e" * 64)
+
+    def test_build_provenance_passes(self):
+        self.assertEqual(self.check(build=True, release=True)["status"], "pass")
+        self.assertEqual(self.commands, [("gh", "attestation", "verify", pathlib.Path("archive"), "--repo", "a/b")])
+
+    def test_refused_build_provenance_blocks_whatever_the_release_says(self):
+        self.assertEqual(self.check(build=True, release=True, refused=True)["status"], "fail")
+        self.assertEqual([c[:3] for c in self.commands], [("gh", "attestation", "verify")])
+
+    def test_a_release_attestation_is_verified_but_only_warns(self):
+        found = self.check(release=True)
+        self.assertEqual((found["status"], found["summary"]), ("warn", scan.RELEASE_ONLY))
+        self.assertEqual(self.commands, [("gh", "release", "verify-asset", "v1.0.0", pathlib.Path("archive"), "--repo", "a/b")])
+
+    def test_a_refused_release_attestation_blocks(self):
+        self.assertEqual(self.check(release=True, refused=True)["status"], "fail")
+
+    def test_a_release_attestation_keeps_unknown_signatures_visible(self):
+        found = self.check(release=True, signatures=["b.tar.gz.asc"])
+        self.assertEqual((found["status"], [f["id"] for f in found["findings"]]), ("warn", ["b.tar.gz.asc"]))
+
+    def test_no_attestation_warns(self):
+        self.assertEqual(self.check()["summary"], "upstream publishes no attestation or signature")
+        self.assertEqual(self.commands, [])
 
 
 class GapBuild(unittest.TestCase):
@@ -346,6 +514,14 @@ class VirusTotal(unittest.TestCase):
 
 
 class Record(unittest.TestCase):
+    def test_an_app_can_need_a_newer_ubuntu(self):
+        def systems(ubuntu):
+            return [leg["system"] for leg in scan.smoke_legs({"ubuntu": ubuntu, "archives": [{"platform": "linux/amd64"}]})]
+
+        self.assertEqual(systems(scan.ubuntu_of({"scan": {"ubuntu": "24.04"}})), ["ubuntu:24.04", "archlinux:latest"])
+        for sidecar in (None, {}, {"scan": {"version_args": ["--version"]}}):
+            self.assertEqual(systems(scan.ubuntu_of(sidecar)), ["ubuntu:22.04", "archlinux:latest"])
+
     def test_smoke_outcome_comes_from_the_jobs(self):
         jobs = [{"name": "smoke linux/amd64 ubuntu:22.04", "conclusion": "success", "html_url": "u"},
                 {"name": "smoke linux/amd64 archlinux:latest", "conclusion": "failure", "html_url": "u"}]  # fmt: skip

@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "package": "uxsoft/girard-rs",
+  "alias": "girard",
+  "old_version": "0.1.66",
+  "new_version": "0.1.68",
+  "tag": "v0.1.68",
+  "commit": "4326f379800163221672e482c4e8ab32e669b07f",
+  "prerelease": false,
+  "release_url": "https://github.com/uxsoft/girard-rs/releases/tag/v0.1.68",
+  "published_at": "2026-12-27T09:27:27Z",
+  "gap_platforms": [],
+  "skipped_versions": [],
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "size": 199,
+      "digest": "sha256:7142607e00bb15bc3f5617631f517f39ad31ef44410177bab67665935f514093",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.68/SHA256SUMS"
+    },
+    {
+      "name": "girard-0.1.68-linux-x86_64.tar.gz",
+      "size": 207300388,
+      "digest": "sha256:845b33bc587bbe0c73dff162ef774fe9ab3e06e8361e7d1bf91451d36c8c459c",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.68/girard-0.1.68-linux-x86_64.tar.gz"
+    },
+    {
+      "name": "girard-0.1.68-macos-arm64.tar.gz",
+      "size": 409275914,
+      "digest": "sha256:125f1629a7ae0011cae06fcfe306493941473e301cddf7811318aeed3c076786",
+      "url": "https://github.com/uxsoft/girard-rs/releases/download/v0.1.68/girard-0.1.68-macos-arm64.tar.gz"
+    }
+  ]
+}

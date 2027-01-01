@@ -1,0 +1,5 @@
+[github]
+repo = "acme/app-linux"
+
+[github.assets]
+"linux/amd64" = { pattern = 'App\.AppImage' }

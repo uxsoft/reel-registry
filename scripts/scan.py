@@ -21,6 +21,7 @@ import pathlib
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
@@ -50,11 +51,13 @@ MAX_FINDINGS = 40
 GAP_WAIT = 90 * 60
 GAP_POLL = 30
 VT_LIMIT = 600 * 1024**2  # VirusTotal takes at most 650 MB
+APPIMAGE = "appimage"
 CLOSED_SOURCE = "the vendor doesn't publish the source"
 
+UBUNTU = "22.04"  # the oldest one reel supports. An app can need a newer one ([scan] ubuntu)
 SMOKE = {
-    "linux/amd64": [("ubuntu-24.04", "ubuntu:22.04"), ("ubuntu-24.04", "archlinux:latest")],
-    "linux/arm64": [("ubuntu-24.04-arm", "ubuntu:22.04")],
+    "linux/amd64": [("ubuntu-24.04", "ubuntu:{ubuntu}"), ("ubuntu-24.04", "archlinux:latest")],
+    "linux/arm64": [("ubuntu-24.04-arm", "ubuntu:{ubuntu}")],
     "darwin/arm64": [("macos-15", "")],
 }
 LOCKFILES = (
@@ -204,7 +207,8 @@ def resolve_archive(pkg, tag, target, variables=None):
             if checksum_url.rsplit("/", 1)[0] == url.rsplit("/", 1)[0]:
                 checksum_name = checksum_url.rsplit("/", 1)[1]
     programs = merged.get("files") or [{"name": pkg["repo_name"]}]
-    files = [render(f.get("src") or f["name"], values) for f in programs]
+    # Several commands may start the same file.
+    files = list(dict.fromkeys(render(f.get("src") or f["name"], values) for f in programs))
     return {
         "platform": target,
         "name": name,
@@ -306,6 +310,7 @@ def make_plan(candidate, pkg, candidate_sha256):
         "candidate_sha256": candidate_sha256,
         "gap_tag": next(iter(gap_tags), None),
         "vars": from_vendor["vars"],
+        "ubuntu": ubuntu_of(read_sidecar(candidate["package"])),
         "archives": archives,
         "signatures": {n: assets[n]["url"] for n in signatures if n not in names},
     }
@@ -489,8 +494,10 @@ def extract(archive, kind, target):
     if len(sizes) > MAX_FILES or sum(sizes) > MAX_TREE:
         raise ScanError("the archive is over the size limit when unpacked")
     run("7zz", "x", "-y", f"-o{target}", "--", archive)
-    # 7-Zip puts everything in a folder named after the volume.
+    # 7-Zip puts everything in a folder named after the volume, but not for APFS (Ghostty).
     inside = [p for p in target.iterdir() if p.is_dir() and not p.is_symlink()]
+    if any(p.suffix == ".app" for p in inside):
+        return target
     if len(inside) != 1:
         raise ScanError("the disk image doesn't hold exactly one volume")
     return inside[0]
@@ -509,6 +516,84 @@ def extract_deb(archive, deb, target):
     data.unlink()
     (target / deb["file"]).symlink_to(pathlib.Path("deb") / deb["program"])
     return target
+
+
+def appimage_offset(path):
+    """Where the file system in an AppImage starts, and which one it is: right after its ELF
+    program. None when the file isn't an AppImage."""
+    with open(path, "rb") as f:
+        header = f.read(64)
+        if len(header) < 64 or header[:6] != b"\x7fELF\x02\x01" or header[8:11] != b"AI\x02":
+            return None
+        sections, size, count = *struct.unpack_from("<Q", header, 0x28), *struct.unpack_from("<HH", header, 0x3A)
+        offset = sections + size * count
+        f.seek(offset)
+        magic = f.read(6)
+    if magic[:4] == b"hsqs":
+        return offset, "squashfs"
+    if magic == b"DWARFS":
+        return offset, "dwarfs"
+    raise ScanError("the AppImage has no squashfs or DwarFS file system after its program")
+
+
+def extract_appimage(archive, offset, system, name, target):
+    """The AppImage as mise saves it, and its contents in appimage/, for the malware scanners.
+    The AppImage doesn't run."""
+    unpack_files = extract_squashfs if system == "squashfs" else extract_dwarfs
+    count = unpack_files(archive, offset, target)
+    shutil.copyfile(archive, target / name)
+    print(f"  unpacked {count} files from the AppImage", flush=True)
+    return target
+
+
+def extract_squashfs(archive, offset, target):
+    listing = run("unsquashfs", "-lln", "-o", offset, archive).stdout
+    entries = re.findall(r"^([a-z-])[rwxsStT-]{9} +\d+/\d+ +(\d+(?:, *\d+)?) ", listing, re.M)
+    if not entries or {kind for kind, _ in entries} - set("-dl"):
+        raise ScanError("the AppImage holds something else than files, folders and links")
+    if len(entries) > MAX_FILES or sum(int(size) for _, size in entries) > MAX_TREE:
+        raise ScanError("the archive is over the size limit when unpacked")
+    target.mkdir()
+    run("unsquashfs", "-no-progress", "-no-xattrs", "-o", offset, "-d", target / APPIMAGE, archive)
+    return len(entries)
+
+
+def extract_dwarfs(archive, offset, target):
+    info = json.loads(run("dwarfsck", "--json", "-d", "metadata_summary", "-i", archive, "-O", offset).stdout)
+    if info["inode_count"] > MAX_FILES or info["original_filesystem_size"] > MAX_TREE:
+        raise ScanError("the archive is over the size limit when unpacked")
+    target.mkdir()
+    (target / APPIMAGE).mkdir()
+    run("dwarfsextract", "-i", archive, "-O", offset, "-o", target / APPIMAGE)
+    # Hard links and the image's own numbers can hide some, so count again.
+    modes = [p.lstat() for p in (target / APPIMAGE).rglob("*")]
+    if not modes or not all(stat.S_ISREG(s.st_mode) or stat.S_ISDIR(s.st_mode) or stat.S_ISLNK(s.st_mode) for s in modes):
+        raise ScanError("the AppImage holds something else than files, folders and links")
+    if len(modes) > MAX_FILES or sum(s.st_size for s in modes) > MAX_TREE:
+        raise ScanError("the archive is over the size limit when unpacked")
+    return len(modes)
+
+
+def copy_program(archive, name, target):
+    """A program that upstream publishes as it is, under the name mise saves it with."""
+    with open(archive, "rb") as f:
+        if f.read(4) != b"\x7fELF":
+            raise ScanError("a file that isn't an archive must be a Linux program")
+    target.mkdir()
+    (target / name).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(archive, target / name)
+    return target
+
+
+def appimage_programs(tree):
+    """The programs and libraries in an AppImage. VirusTotal's engines may not look inside it."""
+    found = {}
+    for path in sorted((tree / APPIMAGE).rglob("*")):
+        if path.is_file() and not path.is_symlink():
+            with open(path, "rb") as f:
+                if f.read(4) == b"\x7fELF":
+                    found.setdefault(sha256_file(path), path.relative_to(tree).as_posix())
+    return list(found.values())
 
 
 def command_of(package):
@@ -531,6 +616,10 @@ def unpack(plan, a, path, target):
         if a["format"] != "raw" or a["files"] != [deb["file"]]:
             raise ScanError("the recipe must save the .deb as it is, under the name in reel.toml's [linux.deb]")
         return extract_deb(path, deb, target)
+    if a["format"] == "raw" and len(a["files"]) == 1:
+        if found := appimage_offset(path):
+            return extract_appimage(path, *found, a["files"][0], target)
+        return copy_program(path, a["files"][0], target)
     return extract(path, a["format"], target)
 
 
@@ -571,9 +660,30 @@ def check_checksum(check_id, a, digest):
     return result(check_id, "pass", f"sha256 {digest} matches {a['checksum_name']}" + (" and GitHub's digest" if a["sha256"] and a["source"] != "vendor" else ""))
 
 
-def has_attestation(gh, repo, digest):
-    reply = gh.get(f"/repos/{repo}/attestations/sha256:{digest}", ok_missing=True)
+SLSA_PROVENANCE = "https://slsa.dev/provenance/v1"
+
+
+def has_attestation(gh, repo, digest, predicate=None):
+    """Whether GitHub has an attestation for this file, of any kind or of one kind."""
+    query = f"?predicate_type={urllib.parse.quote(predicate, safe='')}" if predicate else ""
+    reply = gh.get(f"/repos/{repo}/attestations/sha256:{digest}{query}", ok_missing=True)
     return bool(reply and reply.get("attestations"))
+
+
+def verify_attestation(gh, repo, tag, path, digest):
+    """Verifies what GitHub attests about a file: "build" when it says which workflow built it,
+    "release" when it only says that the file belongs to the tag's immutable release, which
+    GitHub does by itself. None when there is no attestation. Any other kind fails."""
+    if has_attestation(gh, repo, digest, SLSA_PROVENANCE):
+        run("gh", "attestation", "verify", path, "--repo", repo)
+        return "build"
+    if has_attestation(gh, repo, digest):
+        run("gh", "release", "verify-asset", tag, path, "--repo", repo)
+        return "release"
+    return None
+
+
+RELEASE_ONLY = "GitHub's release attestation verifies, but upstream publishes no build provenance"
 
 
 def keyless(bundle):
@@ -586,12 +696,29 @@ def keyless(bundle):
     return bool(material.get("certificate") or material.get("x509CertificateChain") or doc.get("cert"))
 
 
-def vendor_provenance(check_id, a, plan, digest):
+def github_provenance(check_id, gh, source, a, plan, path, digest):
+    """Upstream's release must still hold the file that SHA256SUMS was made from."""
+    tag = "v" + plan["version"]
+    release = gh.get(f"/repos/{source['repo']}/releases/tags/{urllib.parse.quote(tag, safe='')}", ok_missing=True)
+    file = release and vendor.github_file(source, a["platform"], release)
+    if not file or (file["url"], file["sha256"]) != (a["url"], digest):
+        raise ScanError(f"upstream's release now has {file['sha256'] + ' at ' + file['url'] if file else 'no such file'}")
+    attested = verify_attestation(gh, source["repo"], tag, path, digest)
+    if attested == "build":
+        return result(check_id, "pass", "verified: GitHub attestation", tool="gh attestation verify")
+    if attested == "release":
+        return result(check_id, "warn", RELEASE_ONLY, tool="gh release verify-asset")
+    return result(check_id, "warn", "matches GitHub's digest, but upstream publishes no attestation or signature")
+
+
+def vendor_provenance(check_id, gh, a, plan, path, digest):
     """The vendor's signed apt index must still give this sha256. It may list only the newest
     version, so a missing one is no failure: vendor.py checked it when it came out."""
+    source = vendor.read_vendor(ROOT / "pkgs" / plan["package"])
+    if source.github and a["platform"] in source.github["assets"]:
+        return github_provenance(check_id, gh, source.github, a, plan, path, digest)
     if a["platform"] != vendor.LINUX:
         return result(check_id, "warn", "the vendor publishes no checksum. The smoke test checks Apple's signature.")
-    source = vendor.read_vendor(ROOT / "pkgs" / plan["package"])
     listed = vendor.apt_files(source).get(plan["version"])
     if listed is None:
         return result(check_id, "warn", "the vendor's signed apt index doesn't list this version any more")
@@ -608,11 +735,11 @@ def check_provenance(check_id, gh, a, plan, path, digest):
         return result(check_id, "pass", "attested by this registry's build.yml", tool="gh attestation verify")
 
     if a["source"] == "vendor":
-        return vendor_provenance(check_id, a, plan, digest)
+        return vendor_provenance(check_id, gh, a, plan, path, digest)
 
     package, verified, unknown = plan["package"], [], []
-    if has_attestation(gh, package, digest):
-        run("gh", "attestation", "verify", path, "--repo", package)
+    attested = verify_attestation(gh, package, plan["tag"], path, digest)
+    if attested == "build":
         verified.append("GitHub attestation")
 
     signed = [(a["name"], path)]
@@ -661,6 +788,8 @@ def check_provenance(check_id, gh, a, plan, path, digest):
         return result(check_id, "pass", "verified: " + ", ".join(verified), findings)
     if unknown:
         return result(check_id, "warn", "signed, but not in a way that can be verified here", findings)
+    if attested == "release":
+        return result(check_id, "warn", RELEASE_ONLY, tool="gh release verify-asset")
     return result(check_id, "warn", "upstream publishes no attestation or signature")
 
 
@@ -755,6 +884,11 @@ def read_sidecar(package):
     """reel.toml, or None for a command-line program such as reel itself."""
     path = ROOT / "pkgs" / package / "reel.toml"
     return tomllib.loads(path.read_text()) if path.exists() else None
+
+
+def ubuntu_of(sidecar):
+    """The Ubuntu version of the smoke test."""
+    return ((sidecar or {}).get("scan") or {}).get("ubuntu", UBUNTU)
 
 
 def version_args(sidecar):
@@ -1016,7 +1150,8 @@ def scan_virustotal(plan, vt, work):
             if path.stat().st_size > VT_LIMIT:
                 parts = split(tree, folder)
                 files = [(f"{a['name']}, files {n} of {len(parts)}", p, sha256_file(p)) for n, p in enumerate(parts, 1)]
-            for n, relative in enumerate(programs(plan, a)):
+            inner = appimage_programs(tree) if (tree / APPIMAGE).is_dir() else programs(plan, a)
+            for n, relative in enumerate(inner):
                 program = folder / f"program{n}"
                 shutil.copyfile(inside(tree, relative), program)
                 files.append((relative, program, sha256_file(program)))
@@ -1118,7 +1253,12 @@ def check_scorecard(check_id, plan):
 
 def scan_source(plan, work):
     if any(a["source"] == "vendor" for a in plan["archives"]):
-        return [result(i, "warn", CLOSED_SOURCE) for i in ADVISORY]
+        source = vendor.read_vendor(ROOT / "pkgs" / plan["package"])
+        if not (source and source.github):
+            return [result(i, "warn", CLOSED_SOURCE) for i in ADVISORY]
+        repo = source.github["repo"]
+        unchecked = [result(i, "warn", f"not checked for {repo}") for i in ADVISORY if i != "scorecard"]
+        return [*unchecked, attempt("scorecard", check_scorecard, {"package": repo})]
     results = []
     locks = []
     try:
@@ -1144,6 +1284,7 @@ def smoke_legs(plan):
     legs = []
     for a in plan["archives"]:
         for runner, container in SMOKE[a["platform"]]:
+            container = container.format(ubuntu=plan.get("ubuntu", UBUNTU))
             system = container or runner
             legs.append({"platform": a["platform"], "runner": runner, "container": container, "system": system})
     return legs
@@ -1258,7 +1399,7 @@ def command_prepare(path, registry_dir):
         plan=plan, results=results, smoke=smoke_legs(plan), version_args=args, program=plan["archives"][0]["program"],
         deb_program=(deb_of(plan["package"]) or {}).get("program", ""),
         command_file=command.get("file", ""), command_program=command.get("program", ""),
-        apple_team=source.macos["team_id"] if source else "",
+        apple_team=source.team_id if source else "",
     )  # fmt: skip
 
 
