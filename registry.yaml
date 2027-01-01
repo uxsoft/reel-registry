@@ -222,7 +222,7 @@ packages:
     github_artifact_attestations:
       signer_workflow: uxsoft/reel/.github/workflows/release.yml
     # reel allow-list (DESIGN.md §5.1). Only the CI bot edits the constraints below.
-    version_constraint: Version in ["v0.1.0"]
+    version_constraint: Version in ["v0.1.0", "v0.2.0"]
     version_overrides:
       # No no_asset here: mise checks no_asset first and would print "no asset released"
       # instead of this message. error_message alone makes the install fail.
