@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "package": "madonchik123/SteamInRust",
+  "alias": "steam-in-rust",
+  "old_version": "0.24.1",
+  "new_version": "0.31.0",
+  "tag": "v0.31.0",
+  "commit": "17b86a52b964a2fc538b552394657df704f7f5de",
+  "prerelease": false,
+  "release_url": "https://github.com/madonchik123/SteamInRust/releases/tag/v0.31.0",
+  "published_at": "2027-01-01T20:37:36Z",
+  "gap_platforms": [
+    "linux/amd64"
+  ],
+  "skipped_versions": [
+    "v0.25.0",
+    "v0.26.0",
+    "v0.27.0",
+    "v0.28.0",
+    "v0.28.1",
+    "v0.29.0",
+    "v0.29.1",
+    "v0.30.0",
+    "v0.30.1"
+  ],
+  "assets": [
+    {
+      "name": "SHA256SUMS-macos.txt",
+      "size": 95,
+      "digest": "sha256:483a93d7e7b7fdd0c904233422345394800bdc66aba169210d20dce0c0ccfcbb",
+      "url": "https://github.com/madonchik123/SteamInRust/releases/download/v0.31.0/SHA256SUMS-macos.txt"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 193,
+      "digest": "sha256:9ae9f5b689ad5e1572ee6bd13120bd93239da4b4c9ef6b041679cfadb93419e2",
+      "url": "https://github.com/madonchik123/SteamInRust/releases/download/v0.31.0/SHA256SUMS.txt"
+    },
+    {
+      "name": "SteamInRust-0.31.0-macos.dmg",
+      "size": 56584760,
+      "digest": "sha256:a84d205ad3910ed0f6db8e989285d7b816be491be015c839dfa7537c1e864a07",
+      "url": "https://github.com/madonchik123/SteamInRust/releases/download/v0.31.0/SteamInRust-0.31.0-macos.dmg"
+    },
+    {
+      "name": "SteamInRust-0.31.0-portable.zip",
+      "size": 31737892,
+      "digest": "sha256:cdb29caa5e85e991ce0baab123694dd494af47d31ccaaaf22f7630012a439681",
+      "url": "https://github.com/madonchik123/SteamInRust/releases/download/v0.31.0/SteamInRust-0.31.0-portable.zip"
+    },
+    {
+      "name": "SteamInRust-Setup-0.31.0.exe",
+      "size": 44698112,
+      "digest": "sha256:542892b5bbdc58a692bb283d9fca089cccd14cebce40c59d49177cdd941fdc9b",
+      "url": "https://github.com/madonchik123/SteamInRust/releases/download/v0.31.0/SteamInRust-Setup-0.31.0.exe"
+    }
+  ]
+}
