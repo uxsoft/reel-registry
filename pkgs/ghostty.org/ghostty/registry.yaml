@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/aquaproj/aqua/v2.66.7/json-schema/registry.json
+packages:
+  # Ghostty publishes only the macOS app, on its own server. The Linux AppImage is a community
+  # build. This registry's releases only list the versions and the files' checksums (vendor.toml,
+  # and "Apps from their vendor" in the README).
+  - name: ghostty.org/ghostty
+    type: http
+    repo_owner: uxsoft
+    repo_name: reel-registry
+    aliases:
+      - name: ghostty # mise use -g aqua:ghostty
+    description: A fast terminal emulator with native windows
+    link: https://ghostty.org
+    version_prefix: ghostty-
+    supported_envs:
+      # No linux/arm64: reel only targets linux-x64 and macos-arm64.
+      - linux/amd64
+      - darwin/arm64
+    # An AppImage, which runs as it is. It needs FUSE, and brings its own libraries: Ghostty 1.4
+    # needs a newer GTK than Ubuntu 24.04 has.
+    url: https://github.com/pkgforge-dev/ghostty-appimage/releases/download/v{{.SemVer}}/Ghostty-{{.SemVer}}-x86_64.AppImage
+    format: raw
+    checksum:
+      type: http
+      url: https://github.com/uxsoft/reel-registry/releases/download/{{.Version}}/SHA256SUMS
+      algorithm: sha256
+    files:
+      - name: ghostty
+    overrides:
+      - goos: darwin
+        url: https://release.files.ghostty.org/{{.SemVer}}/Ghostty.dmg
+        format: dmg
+        files:
+          - name: ghostty
+            src: Ghostty.app/Contents/MacOS/ghostty
+    # reel allow-list (DESIGN.md §5.1). Only the CI bot edits the constraints below.
+    version_constraint: Version in ["ghostty-1.4.0"]
+    version_overrides:
+      # No no_asset here: mise checks no_asset first and would print "no asset released"
+      # instead of this message. error_message alone makes the install fail.
+      - version_constraint: "true"
+        error_message: "This version has not been scanned by reel-registry yet. Pin the newest approved version or retry later."
